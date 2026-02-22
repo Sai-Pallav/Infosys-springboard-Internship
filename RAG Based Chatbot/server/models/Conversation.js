@@ -17,6 +17,24 @@ const MessageSchema = new mongoose.Schema({
     sources: {
         type: Array,
         default: []
+    },
+    translation: {
+        text: String,
+        language: String
+    },
+    contextSearches: [{
+        query: String,
+        answer: String,
+        selection: String
+    }],
+    feedback: {
+        type: String,
+        enum: ['up', 'down', null],
+        default: null
+    },
+    quotedContext: {
+        type: String,
+        default: null
     }
 });
 

@@ -19,10 +19,24 @@ router.get('/test', (req, res) => {
     res.json({ message: 'Router is matching correctly' });
 });
 
+// Route List Diagnostic
+router.get('/diag/routes', (req, res) => {
+    const routes = [];
+    router.stack.forEach((middleware) => {
+        if (middleware.route) {
+            routes.push({
+                path: middleware.route.path,
+                methods: Object.keys(middleware.route.methods)
+            });
+        }
+    });
+    res.json({ registeredRoutes: routes });
+});
+
 // Get recent sessions
 router.get('/sessions', async (req, res) => {
     try {
-        console.log("[API] Fetching sessions...");
+        console.log(`[API] ${new Date().toISOString()} - GET /sessions called`);
         const conversations = await Conversation.find({}, 'sessionId title lastUpdated')
             .sort({ lastUpdated: -1 })
             .limit(20);
@@ -37,7 +51,12 @@ router.get('/sessions', async (req, res) => {
 router.get('/sessions/:id', async (req, res) => {
     try {
         const conversation = await Conversation.findOne({ sessionId: req.params.id });
-        if (!conversation) return res.status(404).json({ error: "Session not found" });
+        if (!conversation) {
+            if (req.params.id && req.params.id.startsWith('sess-')) {
+                return res.json({ sessionId: req.params.id, messages: [], title: 'New Conversation' });
+            }
+            return res.status(404).json({ error: "Session not found" });
+        }
         res.json(conversation);
     } catch (error) {
         console.error("Error fetching session:", error);
@@ -119,7 +138,7 @@ router.delete('/documents/:filename', async (req, res) => {
 // Streaming Chat Endpoint
 router.post('/chat', async (req, res) => {
     try {
-        const { query, sessionId, model, systemPrompt, activeDocuments } = req.body;
+        const { query, sessionId, model, systemPrompt, activeDocuments, quotedContext } = req.body;
         if (!query) return res.status(400).json({ error: 'Query is required' });
 
         if (query.length > 2000) {
@@ -162,7 +181,7 @@ router.post('/chat', async (req, res) => {
             },
             async (metadata) => {
                 // Save to Database
-                conversation.messages.push({ role: 'user', content: query });
+                conversation.messages.push({ role: 'user', content: query, quotedContext: quotedContext });
                 conversation.messages.push({
                     role: 'assistant',
                     content: metadata.answer,
@@ -174,6 +193,9 @@ router.post('/chat', async (req, res) => {
 
                 res.write(`data: ${JSON.stringify({ type: 'metadata', sources: metadata.sources || [], followups: metadata.followups || [] })}\n\n`);
                 res.end();
+            },
+            (status) => {
+                res.write(`data: ${JSON.stringify({ type: 'status', text: status })}\n\n`);
             },
             (error) => {
                 console.error("Stream Error:", error);
@@ -343,6 +365,140 @@ router.post('/ingest-url', async (req, res) => {
             });
         }
     });
+});
+
+// Translation Endpoint
+router.post('/translate', async (req, res) => {
+    try {
+        const { text, language } = req.body;
+        if (!text || !language) {
+            return res.status(400).json({ error: "Missing text or language" });
+        }
+
+        const result = await ragService.translateText(text, language);
+        res.json(result);
+    } catch (error) {
+        console.error("Translation Endpoint Error:", error);
+        res.status(500).json({ error: "Failed to translate content" });
+    }
+});
+
+// Update specific message translation
+router.post('/sessions/:id/message/translation', async (req, res) => {
+    try {
+        const { id } = req.params;
+        const { content, translation } = req.body;
+
+        let conversation = await Conversation.findOne({ sessionId: id });
+        if (!conversation) {
+            conversation = new Conversation({ sessionId: id, messages: [{ content: content, role: 'assistant' }] });
+            console.log(`[Persistence] Created prospective session for translation: ${id}`);
+        }
+
+        const message = conversation.messages.find(msg => msg.content === content);
+        if (message) {
+            message.translation = translation;
+            await conversation.save();
+            res.json({ success: true });
+        } else {
+            if (conversation.isNew) {
+                conversation.messages[0].translation = translation;
+                await conversation.save();
+                return res.json({ success: true });
+            }
+            res.status(404).json({ error: "Message not found" });
+        }
+    } catch (error) {
+        console.error("Persistence Error:", error);
+        res.status(500).json({ error: "Failed to persist translation" });
+    }
+});
+
+// Update specific message context search
+router.post('/sessions/:id/message/context-search', async (req, res) => {
+    try {
+        const { id } = req.params;
+        const { messageContent, contextSearch } = req.body;
+
+        let conversation = await Conversation.findOne({ sessionId: id });
+        if (!conversation) {
+            conversation = new Conversation({ sessionId: id, messages: [{ content: messageContent, role: 'assistant' }] });
+            console.log(`[Persistence] Created prospective session for context search: ${id}`);
+        }
+
+        const message = conversation.messages.find(msg => msg.content === messageContent);
+        if (message) {
+            if (!message.contextSearches) message.contextSearches = [];
+            message.contextSearches.push(contextSearch);
+            await conversation.save();
+            res.json({ success: true });
+        } else {
+            if (conversation.isNew) {
+                if (!conversation.messages[0].contextSearches) conversation.messages[0].contextSearches = [];
+                conversation.messages[0].contextSearches.push(contextSearch);
+                await conversation.save();
+                return res.json({ success: true });
+            }
+            res.status(404).json({ error: "Message not found" });
+        }
+    } catch (error) {
+        console.error("Context Search Persistence Error:", error);
+        res.status(500).json({ error: "Failed to persist context search" });
+    }
+});
+
+// Update specific message feedback
+router.post('/sessions/:id/message/feedback', async (req, res) => {
+    try {
+        const { id } = req.params;
+        const { messageContent, feedback } = req.body;
+        console.log(`[API] ${new Date().toISOString()} - POST feedback for session: ${id}`);
+        console.log(`[API] Body: ${JSON.stringify(req.body).substring(0, 100)}...`);
+
+        let conversation = await Conversation.findOne({ sessionId: id });
+        if (!conversation) {
+            // Create prospective session if it doesn't exist to allow immediate feedback
+            conversation = new Conversation({
+                sessionId: id,
+                messages: [{ role: 'assistant', content: messageContent }]
+            });
+            console.log(`[Persistence] Created prospective session for feedback: ${id}`);
+        }
+
+        // More robust matching: trim and handle slight variations
+        const cleanedContent = messageContent.trim();
+        const message = conversation.messages.find(msg =>
+            msg.content.trim() === cleanedContent ||
+            msg.content.includes(cleanedContent.substring(0, 50))
+        );
+
+        if (message) {
+            message.feedback = feedback;
+            await conversation.save();
+            res.json({ success: true });
+        } else {
+            res.status(404).json({ error: "Message not found" });
+        }
+    } catch (error) {
+        console.error("Feedback Persistence Error:", error);
+        res.status(500).json({ error: "Failed to persist feedback" });
+    }
+});
+
+// Selection Context Search Endpoint
+router.post('/context-search', async (req, res) => {
+    try {
+        const { selectedText, query, model, activeDocuments } = req.body;
+        if (!selectedText || !query) {
+            return res.status(400).json({ error: "Missing selection or query" });
+        }
+
+        const result = await ragService.generateContextualAnswer(selectedText, query, model || 'llama-3.1-8b-instant', activeDocuments || []);
+        res.json(result);
+    } catch (error) {
+        console.error("Context Search Error:", error);
+        res.status(500).json({ error: "Failed to process selection search" });
+    }
 });
 
 module.exports = router;

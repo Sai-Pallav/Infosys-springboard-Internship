@@ -35,7 +35,7 @@ export default function StatusIndicator({ status }) {
   const current = config[status] || config.offline;
 
   return (
-    <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/5 dark:bg-black/20 border border-gray-200/50 dark:border-gray-800/50 backdrop-blur-sm self-center">
+    <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/5 dark:bg-black/20 border border-gray-300 dark:border-gray-700 backdrop-blur-sm self-center">
       <div className="relative flex items-center justify-center w-2 h-2">
         <motion.div
           animate={current.dotAnimation}

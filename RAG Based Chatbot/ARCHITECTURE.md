@@ -8,6 +8,7 @@ This RAG-based chatbot uses a **Decoupled Client-Server Architecture** to ensure
 2.  **Backend (Server)**: Hosted on **Render**. Node.js + Express + Multer. Orchestrates the RAG pipeline, handles file uploads/scraping, and manages chat sessions.
 3.  **Database**: **MongoDB Atlas**. Stores vector embeddings for RAG and persistent chat history.
 4.  **AI Service**: **Groq API / Hugging Face**. High-speed inference using Llama-3 models and transformer-based embeddings.
+5.  **Multi-Engine logic**: Python-based translation (`translate.py`) and context-aware selection searching (`context_search.py`).
 
 ---
 
@@ -29,7 +30,7 @@ The system implements a state-of-the-art **Streaming RAG Pipeline** using Server
 3.  **Streaming Response**:
     - The server establishes an SSE connection (`text/event-stream`).
     - AI tokens are streamed to the frontend in real-time as they are generated.
-    - **Metadata Block**: Once generation is complete, the server sends a JSON block containing the sources (URLs/Filenames) and follow-up question suggestions.
+    - **Metadata Block**: Once generation is complete, the server sends a JSON block containing the sources (URLs/Filenames), follow-up question suggestions, and persistent `quotedContext`.
 4.  **Graceful Fallback**: If the AI API reaches a rate limit, the backend automatically switches to **Database-Only Mode**, returning raw relevant snippets to guarantee service availability.
 
 ---
@@ -43,6 +44,7 @@ The system implements a state-of-the-art **Streaming RAG Pipeline** using Server
 ## 🥶 Cold Start Handling
 As the project is hosted on Render's Free tier, the instance spins down after 15 minutes.
 - **Pulse Indicators**: The UI shows a subtle pulse animation during the "Connecting..." phase.
+- **Enhanced Visibility**: High-contrast borders and a prominent Status Indicator in the Sidebar provide immediate feedback on server readiness.
 - **Health Check**: The frontend pings `/api/health` to wake up the server before heavy requests.
 
 ---

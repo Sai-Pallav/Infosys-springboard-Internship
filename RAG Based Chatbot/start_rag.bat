@@ -1,6 +1,7 @@
 @echo off
 echo ===================================================
-echo   RAG Chatbot - Robust Launcher
+echo   RAG Chatbot - Premium AI Assistant Launcher
+echo   Optimized for Production & Development
 echo ===================================================
 
 cd /d "%~dp0"

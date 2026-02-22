@@ -1,4 +1,4 @@
-import { MessageSquare, Plus, Settings, Github, Menu, X, Trash2, FileText, Loader2, Moon, Sun, Link, Send } from 'lucide-react';
+import { MessageSquare, Plus, Settings, Github, Menu, X, Trash2, FileText, Loader2, Moon, Sun, Link, Send, Search, Pencil, Check } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { clsx } from 'clsx';
 import { twMerge } from 'tailwind-merge';
@@ -9,10 +9,11 @@ export default function Sidebar({
   isOpen, setIsOpen, sessions, currentSessionId, onSelectSession, onNewChat, 
   onDeleteSession, onOpenSettings, settings, onSaveSettings,
   documents, setDocuments, activeDocuments, setActiveDocuments, onUrlIngest,
-  backendStatus
+  backendStatus, onRenameSession, onClearAllSessions
 }) {
-  const [showUrlInput, setShowUrlInput] = useState(false);
-  const [urlInput, setUrlInput] = useState('');
+  const [searchTerm, setSearchTerm] = useState('');
+  const [editingSessionId, setEditingSessionId] = useState(null);
+  const [editTitle, setEditTitle] = useState('');
   
   const deleteDocument = async (filename) => {
     try {
@@ -33,11 +34,25 @@ export default function Sidebar({
   };
 
   const toggleAllDocuments = () => {
-    if (activeDocuments.length === documents.length) {
+    if (activeDocuments.length > 0) {
       setActiveDocuments([]);
     } else {
       setActiveDocuments([...documents]);
     }
+  };
+
+  const handleStartRename = (e, session) => {
+    e.stopPropagation();
+    setEditingSessionId(session.id);
+    setEditTitle(session.title || '');
+  };
+
+  const handleSaveRename = (e) => {
+    e.stopPropagation();
+    if (editTitle.trim() && editingSessionId) {
+      onRenameSession(editingSessionId, editTitle.trim());
+    }
+    setEditingSessionId(null);
   };
   
   return (
@@ -54,11 +69,11 @@ export default function Sidebar({
       {/* Sidebar Content */}
       <aside 
         className={clsx(
-          "fixed top-0 left-0 z-50 h-full w-72 bg-[#0c0c0c] text-gray-100 transition-transform duration-300 ease-out lg:translate-x-0 lg:static lg:w-72 border-r border-gray-800/60 flex flex-col shadow-2xl lg:shadow-none",
+          "fixed top-0 left-0 z-50 h-full w-72 bg-[#0c0c0c] text-gray-100 transition-transform duration-300 ease-out lg:translate-x-0 lg:static lg:w-72 border-r border-gray-700 flex flex-col shadow-2xl lg:shadow-none",
           isOpen ? "translate-x-0" : "-translate-x-full"
         )}
       >
-        <div className="p-5 border-b border-gray-800/60 flex items-center justify-between bg-gradient-to-b from-surface-darker/60 to-transparent">
+        <div className="p-5 border-b border-gray-700 flex items-center justify-between bg-gradient-to-b from-surface-darker/60 to-transparent">
           <div className="flex items-center gap-3 font-bold text-lg tracking-tight">
             <div className="w-9 h-9 bg-gradient-to-br from-emerald-400 to-emerald-600 rounded-xl flex items-center justify-center shadow-lg shadow-emerald-500/20 text-white shadow-inner">
               ✨
@@ -70,14 +85,27 @@ export default function Sidebar({
           </button>
         </div>
 
-        <div className="p-4 relative">
+        <div className="p-4 space-y-3">
           <button 
             onClick={onNewChat}
-            className="w-full flex items-center justify-center gap-2 px-4 py-3 bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-400 hover:to-emerald-500 text-white rounded-xl transition-all shadow-lg shadow-emerald-900/40 hover:shadow-emerald-500/30 font-semibold active:scale-[0.98] border border-emerald-400/20"
+            className="w-full flex items-center justify-center gap-2 px-4 py-3 bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-400 hover:to-emerald-500 text-white rounded-xl transition-all shadow-lg shadow-emerald-900/40 hover:shadow-emerald-500/30 font-semibold active:scale-[0.98] border border-emerald-400/40"
           >
             <Plus size={18} strokeWidth={2.5} />
             <span>New Chat</span>
           </button>
+
+          <div className="relative group">
+            <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+              <Search size={14} className="text-gray-500 group-focus-within:text-emerald-500 transition-colors" />
+            </div>
+            <input 
+              type="text"
+              placeholder="Search chats..."
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              className="w-full bg-surface-darker/50 border border-gray-700 text-gray-200 text-xs rounded-xl pl-9 pr-3 py-2.5 outline-none focus:ring-1 focus:ring-emerald-500/50 focus:border-emerald-500 transition-all placeholder:text-gray-600"
+            />
+          </div>
         </div>
 
         <div className="flex-1 overflow-y-auto px-3 py-2 space-y-1 scrollbar-hide">
@@ -87,45 +115,93 @@ export default function Sidebar({
               No chat history
             </div>
           ) : (
-            sessions.map((session, index) => (
-              <div 
-                key={session.id || index}
-                className={clsx(
-                  "group flex items-center gap-3 px-3 py-2.5 rounded-xl cursor-pointer transition-all text-sm font-medium border",
-                  session.id === currentSessionId ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/20 shadow-inner" : "text-gray-400 border-transparent hover:bg-surface-darker/50 hover:text-gray-200 hover:border-gray-800/50"
-                )}
-                onClick={() => {
-                   onSelectSession(session.id);
-                   if (window.innerWidth < 1024) setIsOpen(false);
-                }}
-              >
-                <MessageSquare size={16} className={session.id === currentSessionId ? "text-emerald-500" : "text-gray-500"} />
-                <span className="flex-1 truncate text-xs tracking-wide">{session.title || "New Conversation"}</span>
-                <button 
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onDeleteSession(session.id);
+            sessions
+              .filter(s => s.title?.toLowerCase().includes(searchTerm.toLowerCase()))
+              .map((session, index) => (
+                <div 
+                  key={session.id || index}
+                  className={clsx(
+                    "group flex items-center gap-3 px-3 py-2.5 rounded-xl cursor-pointer transition-all text-sm font-medium border relative",
+                    session.id === currentSessionId ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/20 shadow-inner" : "text-gray-400 border-transparent hover:bg-surface-darker/50 hover:text-gray-200 hover:border-gray-700"
+                  )}
+                  onClick={() => {
+                     if (editingSessionId === session.id) return;
+                     onSelectSession(session.id);
+                     if (window.innerWidth < 1024) setIsOpen(false);
                   }}
-                  className="opacity-0 group-hover:opacity-100 p-1.5 hover:bg-red-500/10 hover:text-red-400 rounded-lg transition-all active:scale-90"
                 >
-                  <Trash2 size={14} />
-                </button>
-              </div>
-            ))
+                  <MessageSquare size={16} className={session.id === currentSessionId ? "text-emerald-500" : "text-gray-500"} />
+                  
+                  {editingSessionId === session.id ? (
+                    <input 
+                      autoFocus
+                      className="flex-1 bg-surface-darker border border-emerald-500/50 rounded px-2 py-0.5 text-xs text-white outline-none focus:ring-1 focus:ring-emerald-500"
+                      value={editTitle}
+                      onChange={(e) => setEditTitle(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') handleSaveRename(e);
+                        if (e.key === 'Escape') setEditingSessionId(null);
+                      }}
+                      onClick={(e) => e.stopPropagation()}
+                      onBlur={handleSaveRename}
+                    />
+                  ) : (
+                    <span className="flex-1 truncate text-xs tracking-wide">{session.title || "New Conversation"}</span>
+                  )}
+                  
+                  <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                    {editingSessionId === session.id ? (
+                      <button 
+                        onClick={handleSaveRename}
+                        className="p-1.5 hover:bg-emerald-500/10 hover:text-emerald-400 rounded-lg transition-all"
+                      >
+                        <Check size={14} />
+                      </button>
+                    ) : (
+                      <>
+                        <button 
+                          onClick={(e) => handleStartRename(e, session)}
+                          className="p-1.5 hover:bg-gray-700/50 hover:text-white rounded-lg transition-all"
+                          title="Rename"
+                        >
+                          <Pencil size={12} />
+                        </button>
+                        <button 
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onDeleteSession(session.id);
+                          }}
+                          className="p-1.5 hover:bg-red-500/10 hover:text-red-400 rounded-lg transition-all active:scale-90"
+                          title="Delete"
+                        >
+                          <Trash2 size={14} />
+                        </button>
+                      </>
+                    )}
+                  </div>
+                </div>
+              ))
+          )}
+
+          {sessions.length > 0 && (
+            <button 
+              onClick={() => {
+                if (confirm('Are you sure you want to clear all chat history?')) {
+                  onClearAllSessions();
+                }
+              }}
+              className="w-full flex items-center justify-center gap-2 px-3 py-2 mt-4 text-[10px] uppercase tracking-widest font-bold text-gray-500 hover:text-red-400 hover:bg-red-500/5 rounded-xl transition-all border border-transparent hover:border-red-500/20 active:scale-95"
+            >
+              <Trash2 size={12} />
+              <span>Clear All History</span>
+            </button>
           )}
         </div>
 
-        <div className="flex-1 overflow-y-auto px-3 py-2 space-y-1 border-t border-gray-800">
+        <div className="flex-1 overflow-y-auto px-3 py-2 space-y-1 border-t border-gray-700">
         <div className="flex items-center justify-between mt-2 mb-2 px-2">
              <div className="text-xs font-semibold text-emerald-500/80 uppercase tracking-widest pl-1">Documents</div>
              <div className="flex items-center gap-1">
-               <button 
-                 onClick={() => setShowUrlInput(!showUrlInput)}
-                 className="p-1.5 text-gray-400 hover:text-white transition-colors rounded-md hover:bg-emerald-500/20"
-                 title="Add URL"
-               >
-                 <Link size={14} />
-               </button>
                {documents.length > 0 && (
                  <button 
                    onClick={toggleAllDocuments}
@@ -136,44 +212,15 @@ export default function Sidebar({
                )}
              </div>
            </div>
-           
-           {showUrlInput && (
-             <form 
-              onSubmit={(e) => {
-                e.preventDefault();
-                if (urlInput.trim()) {
-                  onUrlIngest(urlInput.trim());
-                  setUrlInput('');
-                  setShowUrlInput(false);
-                }
-              }}
-              className="px-2 mb-3 flex gap-2 animate-fade-in"
-             >
-               <input 
-                 type="url" 
-                 value={urlInput}
-                 onChange={(e) => setUrlInput(e.target.value)}
-                 placeholder="https://example.com"
-                 className="flex-1 bg-surface-darker/50 border border-gray-700/50 text-white text-xs rounded-lg px-3 py-2 outline-none focus:ring-1 focus:ring-emerald-500/50 focus:border-emerald-500 transition-all placeholder:text-gray-600"
-                 required
-               />
-               <button 
-                type="submit"
-                className="bg-emerald-600 hover:bg-emerald-500 text-white p-2 rounded-lg transition-all shadow-sm shadow-emerald-900/20 active:scale-95"
-               >
-                 <Send size={14} />
-               </button>
-             </form>
-           )}
 
            {documents.length === 0 ? (
-             <div className="text-xs text-gray-500 text-center py-6 border border-dashed border-gray-800 rounded-xl mx-2 bg-surface-darker/30">
+             <div className="text-xs text-gray-500 text-center py-6 border border-dashed border-gray-700 rounded-xl mx-2 bg-surface-darker/30">
                No files uploaded
              </div>
            ) : (
              <div className="space-y-0.5 px-1">
                {documents.map((doc, idx) => (
-                 <div key={idx} className="group flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-surface-darker/50 transition-all text-sm border border-transparent hover:border-gray-800/50 cursor-pointer" onClick={() => toggleDocument(doc)}>
+                 <div key={idx} className="group flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-surface-darker/50 transition-all text-sm border border-transparent hover:border-gray-700 cursor-pointer" onClick={() => toggleDocument(doc)}>
                    <div className="relative flex items-center justify-center w-4 h-4">
                      <input 
                        type="checkbox" 
@@ -203,17 +250,34 @@ export default function Sidebar({
            )}
         </div>
 
-        <div className="p-4 border-t border-gray-800/60 bg-surface-darker/20 backdrop-blur-xl flex justify-center">
-          <button 
-            onClick={() => {
-              if (window.innerWidth < 1024) setIsOpen(false);
-              onOpenSettings();
-            }}
-            className="w-full max-w-[200px] flex items-center justify-center gap-2 text-sm text-gray-400 hover:text-white transition-all px-3 py-2.5 rounded-xl hover:bg-surface-darker/80 border border-transparent hover:border-gray-700/50 active:scale-95 font-medium"
-          >
-            <Settings size={16} />
-            <span>Settings</span>
-          </button>
+        <div className="mt-auto p-4 space-y-4 border-t border-gray-700 bg-surface-darker/30 backdrop-blur-xl">
+          <div className="flex items-center gap-2">
+            <button 
+              onClick={() => {
+                const newMode = !settings?.darkMode;
+                onSaveSettings({ ...settings, darkMode: newMode });
+              }}
+              className="p-2.5 rounded-xl bg-gray-800/40 hover:bg-gray-700/60 text-gray-400 hover:text-white transition-all border border-gray-600 active:scale-95 group"
+              title={settings?.darkMode ? "Switch to Light Mode" : "Switch to Dark Mode"}
+            >
+              {settings?.darkMode ? <Sun size={18} className="group-hover:rotate-45 transition-transform" /> : <Moon size={18} className="group-hover:-rotate-12 transition-transform" />}
+            </button>
+            
+            <button 
+              onClick={() => {
+                if (window.innerWidth < 1024) setIsOpen(false);
+                onOpenSettings();
+              }}
+              className="flex-1 flex items-center justify-center gap-2 text-sm text-gray-400 hover:text-white transition-all px-4 py-2.5 rounded-xl bg-gray-800/40 hover:bg-gray-700/60 border border-gray-600 active:scale-95 font-medium group"
+            >
+              <Settings size={16} className="group-hover:rotate-90 transition-transform duration-500" />
+              <span>Settings</span>
+            </button>
+          </div>
+
+          <div className="flex justify-center pt-2 border-t border-gray-800/40">
+            <StatusIndicator status={backendStatus} />
+          </div>
         </div>
       </aside>
     </>

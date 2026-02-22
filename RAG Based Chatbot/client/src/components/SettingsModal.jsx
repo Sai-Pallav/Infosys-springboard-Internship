@@ -6,28 +6,26 @@ export default function SettingsModal({ isOpen, onClose, onSave, currentSettings
   const [model, setModel] = useState(currentSettings?.model || 'llama-3.1-8b-instant');
   const [systemPrompt, setSystemPrompt] = useState(currentSettings?.systemPrompt || 'You are a helpful, smart, kind, and efficient AI assistant. You always fulfill the user\'s requests to the best of your ability.');
   const [voicePreference, setVoicePreference] = useState(currentSettings?.voicePreference || 'male');
-  const [darkMode, setDarkMode] = useState(currentSettings?.darkMode || false);
 
   useEffect(() => {
     if (isOpen && currentSettings) {
       setModel(currentSettings.model || 'llama-3.1-8b-instant');
       setSystemPrompt(currentSettings.systemPrompt || 'You are a helpful, smart, kind, and efficient AI assistant. You always fulfill the user\'s requests to the best of your ability.');
       setVoicePreference(currentSettings.voicePreference || 'male');
-      setDarkMode(currentSettings.darkMode || false);
     }
   }, [isOpen, currentSettings]);
 
   if (!isOpen) return null;
 
   const handleSave = () => {
-    onSave({ model, systemPrompt, voicePreference, darkMode });
+    onSave({ ...currentSettings, model, systemPrompt, voicePreference });
     onClose();
   };
 
   return (
     <div className="fixed inset-0 bg-black/50 z-[100] flex items-center justify-center p-4">
       <div className="bg-white dark:bg-gray-800 w-full max-w-md rounded-2xl shadow-xl overflow-hidden flex flex-col max-h-[90vh]">
-        <div className="flex items-center justify-between p-4 border-b border-gray-200 dark:border-gray-700">
+        <div className="flex items-center justify-between p-4 border-b border-gray-300 dark:border-gray-600">
           <h2 className="text-xl font-semibold text-gray-800 dark:text-gray-100">Settings</h2>
           <button 
             onClick={onClose}
@@ -118,43 +116,13 @@ export default function SettingsModal({ isOpen, onClose, onSave, currentSettings
               </p>
             </div>
 
-            {/* Theme Preference */}
-            <div className="space-y-2 pt-2 border-t border-gray-100 dark:border-gray-700">
-            <label className="flex items-center justify-between cursor-pointer group">
-              <span className="text-sm font-medium text-gray-700 dark:text-gray-300 transition-colors group-hover:text-blue-600 dark:group-hover:text-blue-400">Dark Mode</span>
-              <div 
-                className="relative w-12 h-6 rounded-full bg-gray-200 dark:bg-gray-700 transition-colors overflow-hidden"
-                onClick={() => setDarkMode(!darkMode)}
-              >
-                <motion.div 
-                  initial={false}
-                  animate={{ 
-                    x: darkMode ? 24 : 4,
-                    backgroundColor: darkMode ? "#3b82f6" : "#ffffff"
-                  }}
-                  transition={{ type: "spring", stiffness: 500, damping: 30 }}
-                  className="absolute top-1 w-4 h-4 rounded-full shadow-md z-10"
-                />
-                <motion.div 
-                  initial={false}
-                  animate={{ 
-                    backgroundColor: darkMode ? "rgba(59, 130, 246, 0.2)" : "transparent"
-                  }}
-                  className="absolute inset-0 transition-colors"
-                />
-              </div>
-            </label>
-              <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
-                Toggle between light and dark visual themes.
-              </p>
-            </div>
           </div>
 
-          <div className="border-t border-gray-200 dark:border-gray-700 p-4 flex justify-end gap-3 bg-gray-50 dark:bg-gray-800/50">
+          <div className="border-t border-gray-300 dark:border-gray-600 p-4 flex justify-end gap-3 bg-gray-50 dark:bg-gray-800/50">
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 dark:bg-gray-800 dark:text-gray-300 dark:border-gray-600 dark:hover:bg-gray-700 transition-colors"
+              className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-400 rounded-lg hover:bg-gray-50 dark:bg-gray-800 dark:text-gray-300 dark:border-gray-500 dark:hover:bg-gray-700 transition-colors"
             >
               Cancel
             </button>

@@ -27,34 +27,34 @@ class AIService {
         return new Promise((resolve, reject) => {
 
             const pythonCommand = process.env.PYTHON_PATH || (process.platform === 'win32' ? 'python' : 'python3');
-            const process = spawn(pythonCommand, [scriptPath, ...args]);
+            const child = spawn(pythonCommand, [scriptPath, ...args]);
 
 
             const timeout = setTimeout(() => {
-                process.kill();
+                child.kill();
                 reject(new Error(`Python script timed out after 45 seconds: ${scriptPath}`));
             }, 45000);
 
             let stdoutData = "";
             let stderrData = "";
 
-            process.stdout.on('data', (data) => {
+            child.stdout.on('data', (data) => {
                 stdoutData += data.toString();
             });
 
-            process.stderr.on('data', (data) => {
+            child.stderr.on('data', (data) => {
                 const msg = data.toString();
                 stderrData += msg;
                 console.error(`[Python Log]: ${msg}`);
             });
 
-            process.on('error', (err) => {
+            child.on('error', (err) => {
                 clearTimeout(timeout);
                 console.error(`[Python Spawn Error]: ${err.message}`);
                 reject(err);
             });
 
-            process.on('close', (code) => {
+            child.on('close', (code) => {
                 clearTimeout(timeout);
                 if (code !== 0) {
                     console.error(`Python script error (${scriptPath}):`, stderrData);
@@ -65,8 +65,8 @@ class AIService {
             });
 
             if (inputJson) {
-                process.stdin.write(JSON.stringify(inputJson));
-                process.stdin.end();
+                child.stdin.write(JSON.stringify(inputJson));
+                child.stdin.end();
             }
         });
     }
@@ -86,7 +86,7 @@ class AIService {
 
     // generateAnswer is no longer used (replaced by generateAnswerStream)
 
-    generateAnswerStream(query, history = [], settings = {}, onChunk, onMetadata, onError) {
+    generateAnswerStream(query, history = [], settings = {}, onChunk, onMetadata, onStatus, onError) {
         console.log(`Generating streaming answer for: "${query}"`);
 
         const inputPayload = {
@@ -109,6 +109,8 @@ class AIService {
                 const parsed = JSON.parse(line);
                 if (parsed.type === 'chunk') {
                     onChunk(parsed.text);
+                } else if (parsed.type === 'status') {
+                    if (onStatus) onStatus(parsed.text);
                 } else if (parsed.type === 'metadata') {
                     onMetadata(parsed);
                 } else if (parsed.type === 'error') {
@@ -127,8 +129,44 @@ class AIService {
             onError(err);
         });
 
+        child.on('close', (code) => {
+            console.log(`Python generation process exited with code ${code}`);
+            // If it exited with non-zero without sending metadata, it's an error
+            if (code !== 0) {
+                onError(new Error(`AI engine exited with error code ${code}`));
+            }
+        });
+
         child.stdin.write(JSON.stringify(inputPayload));
         child.stdin.end();
+    }
+
+    async translateText(text, language) {
+        console.log(`Translating text to ${language}`);
+        const TRANSLATE_SCRIPT = path.join(PYTHON_SCRIPT_DIR, 'translate.py');
+        try {
+            const output = await this.runPythonScript(TRANSLATE_SCRIPT, [], { text, language });
+            return JSON.parse(output);
+        } catch (error) {
+            console.error("Translation failed:", error);
+            throw error;
+        }
+    }
+
+    async generateContextualAnswer(selectedText, query, model, activeDocuments = []) {
+        console.log(`Generating RAG contextual answer for selection: "${selectedText.substring(0, 50)}..."`);
+        try {
+            const output = await this.runPythonScript(path.join(PYTHON_SCRIPT_DIR, 'rag_context_search.py'), [], {
+                selectedText,
+                query,
+                model,
+                activeDocuments
+            });
+            return JSON.parse(output);
+        } catch (error) {
+            console.error("RAG Context search script failed:", error);
+            throw error;
+        }
     }
 }
 

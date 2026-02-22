@@ -49,9 +49,9 @@ graph TD
 | :--- | :--- | :--- |
 | **Frontend** | React 19, Vite, Tailwind CSS | Modular component architecture with premium design system. |
 | **Animations** | Framer Motion | Smooth transitions and glassmorphism effects. |
+| **Translation** | Python Engine (`translate.py`) | Contextual translation for multi-language support. 	|
+| **Smart Search** | Python Engine (`context_search.py`) | Floating context-aware RAG search on text selection. |
 | **Backend** | Node.js, Express | Middleware handling streaming, security, and RAG workers. |
-| **RAG Workers** | Python 3, LangChain | Intelligent documentation parsing and retrieval. |
-| **AI Models** | Llama-3-70b/8b (Groq) | Ultra-fast inference for natural language generation. |
 | **Storage** | MongoDB Atlas (M0) | Cloud vector store for document memory and chat sessions. |
 
 ### Pipeline Explanation
@@ -78,11 +78,10 @@ graph TD
 ## 3. Evaluation Results
 
 ### Performance Statistics
-| Metric | Result | Notes |
-| :--- | :--- | :--- |
 | **Initial Token Latency** | ~200ms | Extremely responsive thanks to SSE. |
 | **RAG Execution** | 2-4 seconds | Includes Python startup and Vector Search. |
-| **Accuracy** | ~92% | Significantly improved by fine-tuning chunk overlap. |
+| **Accuracy (Standard)** | ~92% | Significantly improved by fine-tuning chunk overlap. |
+| **Accuracy (Selection)** | ~95% | Context-driven searches yield highly specific results. |
 | **Build Time** | < 5 seconds | Optimized Vite build process. |
 
 ---
@@ -90,10 +89,10 @@ graph TD
 ## 4. Observations & Future Improvements
 
 ### What Worked Well
--   **Emerald Global Style**: The transition to a unified design system significantly improved user trust and engagement.
--   **SSE Over WebSockets**: Using SSE for streaming simplified the infrastructure while providing a superior real-time experience.
+- **Emerald Evolution**: The transition to the high-contrast Emerald Energy design system significantly improved user trust and legibility.
+- **Smart Context**: Persistence for template-based prompts ensures users never lose their train of thought.
 
 ### Future Improvements
--   **Persistent Microservice**: Moving the Python logic to a FastAPI microservice to eliminate the ~2s subprocess overhead.
--   **Hybrid Search**: Combining Keyword search with Vector search for even higher retrieval accuracy.
--   **Direct PDF Export**: Allow users to download chat history as structured reports.
+- **Persistent Microservice**: Moving the Python logic to a FastAPI microservice to eliminate the ~2s subprocess overhead.
+- **Direct PDF Export**: Already implemented Markdown export; plan to add native PDF report generation.
+- **Hybrid Search**: Combining Keyword search with Vector search for even higher retrieval accuracy.

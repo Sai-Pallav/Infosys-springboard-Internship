@@ -29,7 +29,8 @@ Send a user query to get an answer based on the knowledge base in real-time.
     "sessionId": "sess_12345",
     "model": "llama-3.1-8b-instant",
     "systemPrompt": "Optional custom prompt...",
-    "activeDocuments": []
+    "activeDocuments": [],
+    "quotedContext": "Optional context from previous response..."
   }
   ```
 - **Response Format (Server-Sent Events)**:
@@ -44,6 +45,40 @@ Send a user query to get an answer based on the knowledge base in real-time.
   ```json
   data: {"type": "metadata", "sources": ["docs.pdf"], "followups": ["Tell me about Paris"]}
   ```
+
+## 3. Translation
+Translate a specific text block into a target language.
+
+- **Endpoint**: `POST /api/translate`
+- **Body**:
+  ```json
+  {
+    "text": "Hello world",
+    "language": "French"
+  }
+  ```
+- **Response**: `{"translatedText": "Bonjour le monde"}`
+
+## 4. Selection Context Search
+Perform a RAG search based on a user selection and a follow-up query.
+
+- **Endpoint**: `POST /api/context-search`
+- **Body**:
+  ```json
+  {
+    "selectedText": "Quantum computing uses qubits...",
+    "query": "How are these different from bits?",
+    "model": "llama-3.1-8b-instant",
+    "activeDocuments": ["tech_overview.pdf"]
+  }
+  ```
+- **Response**: `{"answer": "..."}`
+
+## 5. Persistence Endpoints
+Used to save feedback or translations for specific messages.
+
+- **POST /api/sessions/:id/message/feedback**: `{ "messageContent": "...", "feedback": true }`
+- **POST /api/sessions/:id/message/translation**: `{ "content": "...", "translation": "..." }`
 
   **3. Error Block**:
   ```json

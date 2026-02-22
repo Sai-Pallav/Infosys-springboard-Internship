@@ -3,13 +3,11 @@
 A secure, decoupled RAG (Retrieval Augmented Generation) chatbot built with **React**, **Vite**, **Tailwind CSS**, **Node.js**, **Express**, and **MongoDB Atlas**.
 
 ## 🚀 Features
-- **Premium UI/UX**: Stunning **Emerald Green** theme with Dark Mode, glassmorphism, and smooth Framer Motion animations.
+- **Premium UI/UX**: Stunning **Emerald Energy** design system with a refined Carbon/Depth aesthetic, glassmorphism, and improved element contrast.
+- **Smart Response Translation**: On-the-fly translation of AI responses into multiple languages for global accessibility.
+- **Selection-based Smart Search**: Highlight any text to perform contextual RAG searches without losing flow.
 - **Real-time Streaming**: Utilizes Server-Sent Events (SSE) for instant, streaming AI responses.
-- **RAG Architecture**: Intelligent document retrieval from MongoDB Vector Search.
-- **Graceful Fallback**: Automatic failover to local database context if AI quotas are exceeded.
-- **Enterprise Security**:
-  - **Helmet & Rate Limiting**: Production-grade header protection and DDoS prevention.
-  - **Input Validation**: Secure handling of large document payloads.
+- **RAG Architecture**: Intelligent document retrieval from MongoDB Vector Search with persistent quoted context.
 - **Multi-Source Support**: Scraping of live URLs and local PDF/TXT uploads.
 
 ## 📂 Project Structure

@@ -12,17 +12,34 @@ mongo_client = MongoClient(MONGODB_URI)
 db = mongo_client['rag_chatbot']
 collection = db['vectorStore']
 
+base_prompt = "You are a highly efficient and professional RAG-based AI assistant. Your primary purpose is to help users analyze and understand their documents and data."
+
 def get_all_chunks():
     return list(collection.find({}))
 
-def generate_answer(query, history=[], model=LLM_MODEL, custom_system_prompt=None, active_documents=[]):
+def generate_answer(query, history=[], model=LLM_MODEL, custom_system_prompt=None, active_documents=None):
     try:
+        # Status update: Searching
+        print(json.dumps({"type": "status", "text": "Searching knowledge base..."}), flush=True)
         relevant_chunks = retrieve_chunks(query, active_documents=active_documents)
         
+        if not relevant_chunks:
+            # If user has active documents but RAG found no "similar" chunks for the query (common for "Summarize...")
+            # We should fallback to getting a sample of chunks from those active documents
+            if active_documents:
+                print(f"[INFO] RAG search yield 0 for '{query}'. Sampling active documents...", file=sys.stderr)
+                # Fallback to fetching recent/random chunks from active docs for summary
+                query_filter = {"source": {"$in": active_documents}}
+                fallback_chunks = list(collection.find(query_filter).limit(10))
+                if fallback_chunks:
+                    relevant_chunks = fallback_chunks
+                    print(json.dumps({"type": "status", "text": "Extracting summary context..."}), flush=True)
+
         if not relevant_chunks:
             print("[INFO] No relevant documents found.", file=sys.stderr)
             context_text = "No relevant documents found."
             sources = []
+            print(json.dumps({"type": "status", "text": "No context found, using general knowledge..."}), flush=True)
         else:
             context_text = "\n\n".join([chunk.get('text', '') for chunk in relevant_chunks])
             best_score = max([chunk.get('score', 0) for chunk in relevant_chunks])
@@ -31,19 +48,43 @@ def generate_answer(query, history=[], model=LLM_MODEL, custom_system_prompt=Non
             if best_score < 0.6:
                 sources = []
                 print(f"[INFO] Hiding sources (Best score {best_score:.3f} < 0.6)", file=sys.stderr)
+                print(json.dumps({"type": "status", "text": "Analyzing context..."}), flush=True)
             else:
                 sources = list(set([chunk.get('source', 'Unknown') for chunk in relevant_chunks]))
+                print(json.dumps({"type": "status", "text": f"Found {len(sources)} relevant source(s)..."}), flush=True)
 
-        base_prompt = custom_system_prompt if custom_system_prompt else "You are a helpful assistant."
+        # Status update: Thinking
+        print(json.dumps({"type": "status", "text": "AI is thinking..."}), flush=True)
+        
+        effective_base = custom_system_prompt if custom_system_prompt else base_prompt
+
+        if active_documents is None or len(active_documents) == 0:
+            # Mode: General Assistant (No RAG constraints)
+            print(json.dumps({"type": "status", "text": "Using general AI knowledge..."}), flush=True)
+            system_msg_content = (
+                f"{effective_base}\n\n"
+                f"You are collaborating in a RAG-enabled environment, but currently NO documents are selected. "
+                f"Please answer based on your general knowledge and the conversation history.\n\n"
+                f"AT THE VERY END of your response, you MUST provide exactly two metadata lines:\n"
+                f"SOURCE_RELEVANT: [False]\n"
+                f"FOLLOWUP: [\"How can I help further?\", \"Tell me more.\", \"Summarize this chat.\"]"
+            )
+        else:
+            # Mode: RAG Assistant
+            system_msg_content = (
+                f"{effective_base}\n\n"
+                f"RAG GUIDELINES:\n"
+                f"1. PRIORITIZE the provided <CONTEXT> to answer. \n"
+                f"2. If the <CONTEXT> is completely missing or irrelevant to the query, you MUST professionally explain that the selected documents do not contain the specific information requested, then offer a general AI perspective if appropriate. \n"
+                f"3. AT THE VERY END of your response, you MUST provide exactly two metadata lines:\n"
+                f"SOURCE_RELEVANT: [True if specific context was used, False otherwise]\n"
+                f"FOLLOWUP: [\"Question 1?\", \"Question 2?\", \"Question 3?\"]\n\n"
+                f"<CONTEXT>\n{context_text}\n</CONTEXT>"
+            )
+
         system_msg = {
             "role": "system", 
-            "content": f"{base_prompt}\n\n"
-                       f"CRITICAL RAG RULES:\n"
-                       f"1. ONLY use the provided <CONTEXT> to answer. If the <CONTEXT> is about a DIFFERENT subject than the query, say: 'I could not find information about this in your uploaded documents/URLs.'\n"
-                       f"2. AT THE VERY END of your response, you MUST provide exactly two metadata lines:\n"
-                       f"SOURCE_RELEVANT: [True if the context was used to answer the query, False if not or if subjective mismatch]\n"
-                       f"FOLLOWUP: [\"Question 1?\", \"Question 2?\", \"Question 3?\"]\n\n"
-                       f"<CONTEXT>\n{context_text}\n</CONTEXT>"
+            "content": system_msg_content
         }
         
         messages = [system_msg]
@@ -61,6 +102,8 @@ def generate_answer(query, history=[], model=LLM_MODEL, custom_system_prompt=Non
 
         for attempt in range(max_retries):
             try:
+                # Status update: Generating
+                print(json.dumps({"type": "status", "text": "Generating response..."}), flush=True)
                 completion = client.chat.completions.create(
                     messages=messages,
                     model=model,
@@ -137,6 +180,7 @@ def generate_answer(query, history=[], model=LLM_MODEL, custom_system_prompt=Non
     except Exception as e:
         return f"Error generating answer: {str(e)}", [], []
 
+
 if __name__ == "__main__":
     try:
         input_data = sys.stdin.read()
@@ -149,7 +193,7 @@ if __name__ == "__main__":
         history = data.get("history", [])
         model = data.get("model", LLM_MODEL)
         system_prompt = data.get("system_prompt", None)
-        active_documents = data.get("active_documents", [])
+        active_documents = data.get("active_documents", None)
         
         answer, sources, followups = generate_answer(query, history, model, system_prompt, active_documents)
         

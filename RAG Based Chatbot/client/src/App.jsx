@@ -130,6 +130,7 @@ function App() {
     // Check if we already have full messages? 
     // For simplicity, let's fetch full conversation from API
     const loadSessionData = async () => {
+        if (isLoading) return; // Don't interrupt if we are already sending/streaming
         setIsLoading(true);
         try {
             const res = await fetch(`${API_BASE}/sessions/${currentSessionId}`);
@@ -166,8 +167,8 @@ function App() {
     }
   };
 
-  const handleSendMessage = async (text) => {
-    const userMsg = { role: 'user', content: text };
+  const handleSendMessage = async (text, quotedContext = null) => {
+    const userMsg = { role: 'user', content: text, id: Date.now(), quotedContext };
     const updatedMessages = [...messages, userMsg];
     setMessages(updatedMessages);
     setIsLoading(true);
@@ -200,7 +201,8 @@ function App() {
           sessionId: activeSessionId,
           model: settings.model,
           systemPrompt: settings.systemPrompt,
-          activeDocuments: activeDocuments
+          activeDocuments: activeDocuments,
+          quotedContext: quotedContext
         })
       });
 
@@ -210,15 +212,7 @@ function App() {
       }
 
       const aiMsgId = Date.now();
-      const initialAiMsg = { 
-        id: aiMsgId,
-        role: 'assistant', 
-        content: '', 
-        sources: [],
-        followups: []
-      };
-      
-      setMessages(prev => [...prev, initialAiMsg]);
+      let assistantMsgCreated = false;
       
       const reader = response.body.getReader();
       const decoder = new TextDecoder('utf-8');
@@ -241,13 +235,38 @@ function App() {
                     const data = JSON.parse(block.slice(6));
                     if (data.type === 'chunk') {
                         aiContent += data.text;
-                        setMessages(prev => prev.map(msg => 
-                            msg.id === aiMsgId ? { ...msg, content: aiContent } : msg
-                        ));
+                        
+                        if (!assistantMsgCreated) {
+                            assistantMsgCreated = true;
+                            const initialAiMsg = { 
+                                id: aiMsgId,
+                                role: 'assistant', 
+                                content: aiContent, 
+                                sources: [],
+                                followups: []
+                            };
+                            setMessages(prev => [...prev, initialAiMsg]);
+                        } else {
+                            setMessages(prev => prev.map(msg => 
+                                msg.id === aiMsgId ? { ...msg, content: aiContent } : msg
+                            ));
+                        }
                     } else if (data.type === 'metadata') {
-                        setMessages(prev => prev.map(msg => 
-                            msg.id === aiMsgId ? { ...msg, sources: data.sources || [], followups: data.followups || [] } : msg
-                        ));
+                        if (!assistantMsgCreated) {
+                            // Fallback if metadata comes before chunks
+                            assistantMsgCreated = true;
+                            setMessages(prev => [...prev, {
+                                id: aiMsgId,
+                                role: 'assistant',
+                                content: aiContent,
+                                sources: data.sources || [],
+                                followups: data.followups || []
+                            }]);
+                        } else {
+                            setMessages(prev => prev.map(msg => 
+                                msg.id === aiMsgId ? { ...msg, sources: data.sources || [], followups: data.followups || [] } : msg
+                            ));
+                        }
                     } else if (data.type === 'error') {
                         throw new Error(data.error);
                     }
@@ -388,8 +407,171 @@ function App() {
     }
   };
 
+  const renameSession = async (id, newTitle) => {
+    if (!id || !newTitle) return;
+
+    // Optimistic UI update
+    setSessions(prev => prev.map(s => s.id === id ? { ...s, title: newTitle } : s));
+
+    try {
+        const response = await fetch(`${API_BASE}/sessions/${id}`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ title: newTitle })
+        });
+        
+        if (!response.ok) {
+            // If PATCH fails, try PUT (fallback for different API designs)
+            await fetch(`${API_BASE}/sessions/${id}`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ title: newTitle })
+            });
+        }
+    } catch (e) {
+        console.error("Failed to rename session", e);
+    }
+  };
+
+  const handleMessageFeedback = async (messageContent, feedback) => {
+    // Optimistic UI update
+    setMessages(prev => prev.map(msg => 
+        msg.content === messageContent ? { ...msg, feedback } : msg
+    ));
+
+    if (currentSessionId) {
+        try {
+            await fetch(`${API_BASE}/sessions/${currentSessionId}/message/feedback`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ messageContent, feedback })
+            });
+        } catch (error) {
+            console.error('Feedback sync error:', error);
+        }
+    }
+  };
+
+  const clearAllSessions = async () => {
+    const sessionIds = sessions.map(s => s.id);
+    
+    // Optimistic UI update
+    setSessions([]);
+    createNewSession();
+
+    try {
+        // Try to call a bulk delete if it exists, otherwise loop
+        const response = await fetch(`${API_BASE}/sessions`, { method: 'DELETE' });
+        if (!response.ok) {
+            // Fallback: delete one by one if bulk delete not implemented
+            for (const id of sessionIds) {
+                await fetch(`${API_BASE}/sessions/${id}`, { method: 'DELETE' });
+            }
+        }
+        import('react-hot-toast').then(({ toast }) => toast.success('All history cleared'));
+    } catch (e) {
+        console.error("Failed to clear all sessions", e);
+    }
+  };
+
+  const handleTranslateMessage = async (messageContent, language) => {
+    try {
+      const response = await fetch(`${API_BASE}/translate`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: messageContent, language })
+      });
+
+      if (!response.ok) throw new Error('Translation failed');
+      const data = await response.json();
+      
+      const updatedMessages = messages.map(msg => 
+        msg.content === messageContent 
+          ? { ...msg, translation: { text: data.translatedText, language } } 
+          : msg
+      );
+      
+      setMessages(updatedMessages);
+
+      // Persist translation to backend
+      if (currentSessionId) {
+        await fetch(`${API_BASE}/sessions/${currentSessionId}/message/translation`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ 
+            content: messageContent, 
+            translation: { text: data.translatedText, language } 
+          })
+        });
+      }
+    } catch (error) {
+      console.error('Translation error:', error);
+      import('react-hot-toast').then(({ toast }) => toast.error('Translation failed'));
+    }
+  };
+
+  const handleContextSearch = async (messageId, selectedText, query) => {
+    try {
+      const response = await fetch(`${API_BASE}/context-search`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ 
+            selectedText, 
+            query, 
+            model: settings.model,
+            activeDocuments: activeDocuments 
+        })
+      });
+
+      if (!response.ok) throw new Error('Context search failed');
+      const data = await response.json();
+      
+      const updatedMessages = messages.map(msg => {
+        const targetMsg = messages.find(m => (m.id && m.id === messageId) || (m._id && m._id === messageId));
+        if ((msg.id && msg.id === messageId) || (msg._id && msg._id === messageId) || (msg.content === targetMsg?.content)) {
+            const contextSearches = msg.contextSearches || [];
+            return { 
+                ...msg, 
+                contextSearches: [...contextSearches, { 
+                    query, 
+                    answer: data.answer, 
+                    selection: selectedText,
+                    source: data.source 
+                }] 
+            };
+        }
+        return msg;
+      });
+      
+      setMessages(updatedMessages);
+      
+      // Optionally persist this to backend too
+      if (currentSessionId) {
+         await fetch(`${API_BASE}/sessions/${currentSessionId}/message/context-search`, {
+           method: 'POST',
+           headers: { 'Content-Type': 'application/json' },
+           body: JSON.stringify({ 
+             messageContent: messages.find(m => m.id === messageId)?.content || "",
+             contextSearch: { 
+                 query, 
+                 answer: data.answer, 
+                 selection: selectedText,
+                 source: data.source 
+             } 
+           })
+         });
+      }
+
+      return data.answer;
+    } catch (error) {
+      console.error('Context search error:', error);
+      import('react-hot-toast').then(({ toast }) => toast.error('Context search failed'));
+      throw error;
+    }
+  };
+
   return (
-    <div className="flex h-screen bg-surface-light dark:bg-[#0a0a0a] overflow-hidden transition-colors duration-300">
+    <div className="flex h-screen bg-surface-light dark:bg-surface-darker overflow-hidden transition-colors duration-300">
       <Sidebar 
         isOpen={isSidebarOpen} 
         setIsOpen={setIsSidebarOpen}
@@ -398,6 +580,8 @@ function App() {
         onSelectSession={setCurrentSessionId}
         onNewChat={createNewSession}
         onDeleteSession={deleteSession}
+        onRenameSession={renameSession}
+        onClearAllSessions={clearAllSessions}
         onOpenSettings={() => setIsSettingsOpen(true)}
         settings={settings}
         onSaveSettings={handleSaveSettings}
@@ -410,11 +594,6 @@ function App() {
       />
 
       <div className="flex-1 flex flex-col relative w-full">
-        {/* Global Status Indicator (Top Right) */}
-        <div className="fixed top-4 right-4 z-[60] lg:top-6 lg:right-8">
-           <StatusIndicator status={backendStatus} />
-        </div>
-
         {/* Mobile Header */}
         <header className="lg:hidden bg-white/80 dark:bg-surface-darker/80 backdrop-blur-md border-b border-gray-200/50 dark:border-gray-800/50 p-4 flex items-center justify-between transition-colors z-20 shadow-sm">
           <div className="flex items-center gap-3">
@@ -433,10 +612,14 @@ function App() {
           currentSessionId={currentSessionId}
           onSendMessage={handleSendMessage}
           onFileUpload={handleFileUpload}
+          onUrlIngest={handleUrlIngestion}
           isLoading={isLoading}
           isSidebarOpen={isSidebarOpen}
           onStopGeneration={abortGeneration}
           settings={settings}
+          onTranslate={handleTranslateMessage}
+          onContextSearch={handleContextSearch}
+          onMessageFeedback={handleMessageFeedback}
           backendStatus={backendStatus}
         />
       </div>

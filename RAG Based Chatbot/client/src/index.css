@@ -1,5 +1,12 @@
 @import "tailwindcss";
-@config "../tailwind.config.js";
+
+@theme {
+  --color-surface-light: #ffffff;
+  --color-surface-dark: #121212;
+  --color-surface-darker: #0a0a0a;
+}
+
+@variant dark (&:where(.dark, .dark *));
 
 @layer base {
   body {

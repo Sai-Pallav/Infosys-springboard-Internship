@@ -1,3 +1,4 @@
+# Render Blueprint for RAG Chatbot Backend
 services:
   - type: web
     name: rag-chatbot-backend
@@ -19,3 +20,5 @@ services:
         sync: false
       - key: PYTHON_PATH
         value: python3
+      # Note: MONGODB_URI, GROQ_API_KEY, HF_API_KEY, and GEMINI_API_KEY 
+      # must be configured manually in the Render Dashboard.
