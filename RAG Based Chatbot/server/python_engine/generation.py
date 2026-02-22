@@ -17,19 +17,19 @@ base_prompt = "You are a highly efficient and professional RAG-based AI assistan
 def get_all_chunks():
     return list(collection.find({}))
 
-def generate_answer(query, history=[], model=LLM_MODEL, custom_system_prompt=None, active_documents=None):
+def generate_answer(query, history=[], model=LLM_MODEL, custom_system_prompt=None, active_documents=None, owner_id=None):
     try:
-        # Status update: Searching
         print(json.dumps({"type": "status", "text": "Searching knowledge base..."}), flush=True)
-        relevant_chunks = retrieve_chunks(query, active_documents=active_documents)
+        relevant_chunks = retrieve_chunks(query, active_documents=active_documents, owner_id=owner_id)
         
         if not relevant_chunks:
             # If user has active documents but RAG found no "similar" chunks for the query (common for "Summarize...")
             # We should fallback to getting a sample of chunks from those active documents
             if active_documents:
                 print(f"[INFO] RAG search yield 0 for '{query}'. Sampling active documents...", file=sys.stderr)
-                # Fallback to fetching recent/random chunks from active docs for summary
                 query_filter = {"source": {"$in": active_documents}}
+                if owner_id:
+                    query_filter["ownerId"] = owner_id
                 fallback_chunks = list(collection.find(query_filter).limit(10))
                 if fallback_chunks:
                     relevant_chunks = fallback_chunks
@@ -194,8 +194,9 @@ if __name__ == "__main__":
         model = data.get("model", LLM_MODEL)
         system_prompt = data.get("system_prompt", None)
         active_documents = data.get("active_documents", None)
+        owner_id = data.get("owner_id", None)
         
-        answer, sources, followups = generate_answer(query, history, model, system_prompt, active_documents)
+        answer, sources, followups = generate_answer(query, history, model, system_prompt, active_documents, owner_id)
         
         # Send metadata containing sources and followups
         print(json.dumps({"type": "metadata", "answer": answer, "sources": sources, "followups": followups}), flush=True)

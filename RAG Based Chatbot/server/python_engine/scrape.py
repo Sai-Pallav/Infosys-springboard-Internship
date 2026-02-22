@@ -51,7 +51,7 @@ def scrape_single_url(url, headers):
         print(f"Warning: Failed to fetch {url}: {e}", file=sys.stderr)
         return None, None, None
 
-def ingest_url(url, deep_crawl=False):
+def ingest_url(url, deep_crawl=False, owner_id=None):
     try:
         # Validate URL loosely
         parsed = urlparse(url)
@@ -141,13 +141,16 @@ def ingest_url(url, deep_crawl=False):
         
         documents = []
         for i, (chunk, emb) in enumerate(zip(chunks, embeddings)):
-            documents.append({
+            doc = {
                 "text": chunk,
                 "embedding": emb,
                 "source": source_name,
                 "chunk_index": i,
                 "type": "web"
-            })
+            }
+            if owner_id:
+                doc["ownerId"] = owner_id
+            documents.append(doc)
             
         print("Connecting to MongoDB Atlas...", file=sys.stderr)
         client = MongoClient(MONGODB_URI)
@@ -179,11 +182,16 @@ def ingest_url(url, deep_crawl=False):
 
 if __name__ == "__main__":
     if len(sys.argv) < 2:
-        print("Usage: python scrape.py <url> [--deep]", file=sys.stderr)
+        print("Usage: python scrape.py <url> [--deep] [owner_id]", file=sys.stderr)
         print(json.dumps({"success": False, "error": "No URL provided"}))
         sys.exit(1)
         
     target_url = sys.argv[1]
-    is_deep = len(sys.argv) > 2 and sys.argv[2] == '--deep'
+    is_deep = '--deep' in sys.argv
+    owner_id = None
+    for arg in sys.argv[2:]:
+        if arg != '--deep':
+            owner_id = arg
+            break
     
-    ingest_url(target_url, is_deep)
+    ingest_url(target_url, is_deep, owner_id)

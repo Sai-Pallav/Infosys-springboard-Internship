@@ -28,7 +28,7 @@ def chunk_text(text, chunk_size=500, overlap=50):
         chunks.append(text[i:i + chunk_size])
     return chunks
 
-def ingest_file(file_path):
+def ingest_file(file_path, owner_id=None):
     print(f"Ingesting {file_path}...")
     try:
         text = extract_text(file_path)
@@ -51,11 +51,14 @@ def ingest_file(file_path):
     
     documents = []
     for i, chunk in enumerate(chunks):
-        documents.append({
+        doc = {
             "text": chunk,
             "embedding": embeddings[i] if isinstance(embeddings[i], list) else embeddings, 
             "source": os.path.basename(file_path)
-        })
+        }
+        if owner_id:
+            doc["ownerId"] = owner_id
+        documents.append(doc)
     
     if len(documents) > 0 and isinstance(documents[0]['embedding'], float):
         pass
@@ -73,13 +76,14 @@ def ingest_file(file_path):
 
 if __name__ == "__main__":
     if len(sys.argv) < 2:
-        print("Usage: python ingest.py <file_path>", file=sys.stderr)
+        print("Usage: python ingest.py <file_path> [owner_id]", file=sys.stderr)
         sys.exit(1)
     
     file_path = sys.argv[1]
+    owner_id = sys.argv[2] if len(sys.argv) > 2 else None
     
     if not os.path.exists(file_path):
         print(f"Error: File not found at {file_path}", file=sys.stderr)
         sys.exit(1)
         
-    ingest_file(file_path)
+    ingest_file(file_path, owner_id)

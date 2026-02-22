@@ -18,10 +18,11 @@ const MessageSchema = new mongoose.Schema({
         type: Array,
         default: []
     },
-    translation: {
-        text: String,
+    translations: [{
+        selectedText: String,
+        translatedText: String,
         language: String
-    },
+    }],
     contextSearches: [{
         query: String,
         answer: String,

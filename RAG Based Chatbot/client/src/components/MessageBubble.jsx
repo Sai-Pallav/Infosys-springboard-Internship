@@ -1,4 +1,4 @@
-import { User, Bot, Copy, Check, Volume2, Square, Sparkles, ThumbsUp, ThumbsDown, Languages, Globe, Search, X, MessageSquare, Loader2 } from 'lucide-react';
+import { User, Bot, Copy, Check, Volume2, Square, ThumbsUp, ThumbsDown, Globe, Search, X, MessageSquare, Loader2 } from 'lucide-react';
 import { useState } from 'react';
 import { clsx } from 'clsx';
 import ReactMarkdown from 'react-markdown';
@@ -7,12 +7,15 @@ import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter';
 import { vscDarkPlus } from 'react-syntax-highlighter/dist/esm/styles/prism';
 import toast from 'react-hot-toast';
 
-export default function MessageBubble({ id, _id, role, content, sources, followups, onFollowupClick, settings, onTranslate, onContextSearch, onFeedback, feedback, translation, contextSearches, quotedContext }) {
+export default function MessageBubble({ id, _id, role, content, sources, followups, onFollowupClick, settings, onTranslate, onContextSearch, onFeedback, feedback, translations, contextSearches, quotedContext }) {
   const isUser = role === 'user';
   const [copied, setCopied] = useState(false);
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [isTranslating, setIsTranslating] = useState(false);
-  const [showOriginal, setShowOriginal] = useState(false);
+  const [translatingLang, setTranslatingLang] = useState(null);
+  const [isFeedbackHovered, setIsFeedbackHovered] = useState(false);
+  // "original" or a language name e.g. "Hindi"
+  const [activeTab, setActiveTab] = useState('original');
 
   // Selection Search State
   const [searchState, setSearchState] = useState({
@@ -22,9 +25,40 @@ export default function MessageBubble({ id, _id, role, content, sources, followu
     selection: '',
     query: '',
     isSearching: false,
-    mode: 'search' // 'search' or 'translate'
+    mode: 'search'
   });
 
+  // ── Markdown stripper for TTS ───────────────────────────────────────────────
+  const stripMarkdown = (text) => {
+    return text
+      .replace(/```[\s\S]*?```/g, '')
+      .replace(/`[^`]+`/g, '')
+      .replace(/!\[.*?\]\(.*?\)/g, '')
+      .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+      .replace(/\[\d+\]/g, '')
+      .replace(/\[[^\]]*\]/g, '')
+      .replace(/^#{1,6}\s+/gm, '')
+      .replace(/\*\*([^*]+)\*\*/g, '$1')
+      .replace(/\*([^*]+)\*/g, '$1')
+      .replace(/__([^_]+)__/g, '$1')
+      .replace(/_([^_]+)_/g, '$1')
+      .replace(/~~([^~]+)~~/g, '$1')
+      .replace(/^\s*[-*+]\s+/gm, '')
+      .replace(/^\s*\d+\.\s+/gm, '')
+      .replace(/>\s+/g, '')
+      .replace(/\|[^\n]+\|/g, '')
+      .replace(/---+/g, '')
+      .replace(/[a-f0-9]{24}/gi, '')
+      .replace(/_+/g, ' ')
+      .replace(/\*+/g, '')
+      .replace(/#{1,6}/g, '')
+      .replace(/\s{2,}/g, ' ')
+      .replace(/\n{2,}/g, '. ')
+      .replace(/\n/g, ' ')
+      .trim();
+  };
+
+  // ── Clipboard ───────────────────────────────────────────────────────────────
   const handleCopy = () => {
     navigator.clipboard.writeText(content);
     setCopied(true);
@@ -32,32 +66,85 @@ export default function MessageBubble({ id, _id, role, content, sources, followu
     setTimeout(() => setCopied(false), 2000);
   };
 
-  const handleSpeak = () => {
+  // ── Speech synthesis ────────────────────────────────────────────────────────
+  const speakText = (rawText, langHint) => {
+    const speechText = stripMarkdown(rawText);
+    const utterance = new SpeechSynthesisUtterance(speechText);
+    const voices = window.speechSynthesis.getVoices();
+    const preference = settings?.voicePreference || 'male';
+
+    if (langHint) {
+      const langMap = {
+        'Hindi': 'hi-IN', 'Telugu': 'te-IN', 'Tamil': 'ta-IN', 'Kannada': 'kn-IN',
+        'Malayalam': 'ml-IN', 'Bengali': 'bn-IN', 'Marathi': 'mr-IN', 'Gujarati': 'gu-IN',
+        'Spanish': 'es-ES', 'French': 'fr-FR', 'German': 'de-DE', 'Japanese': 'ja-JP'
+      };
+      const langCode = langMap[langHint] || 'en-US';
+      const matchedVoice = voices.find(v => v.lang === langCode) ||
+                           voices.find(v => v.lang.startsWith(langCode.split('-')[0]));
+      if (matchedVoice) {
+        utterance.lang = langCode;
+        utterance.voice = matchedVoice;
+      } else {
+        toast(`No ${langHint} voice on this device. Reading in English.`, { icon: '🔊', duration: 3000 });
+        utterance.lang = 'en-US';
+      }
+    } else {
+      const selectedVoice = voices.find(v =>
+        preference === 'female'
+          ? (v.name.toLowerCase().includes('female') || v.name.toLowerCase().includes('zira') || v.name.toLowerCase().includes('samantha'))
+          : (v.name.toLowerCase().includes('male') || v.name.toLowerCase().includes('david') || v.name.toLowerCase().includes('alex'))
+      );
+      if (selectedVoice) utterance.voice = selectedVoice;
+    }
+
+    utterance.onend = () => setIsSpeaking(false);
+    utterance.onerror = () => setIsSpeaking(false);
+    window.speechSynthesis.speak(utterance);
+    setIsSpeaking(true);
+  };
+
+  const handleSpeak = (textToSpeak, langHint) => {
     if (isSpeaking) {
       window.speechSynthesis.cancel();
       setIsSpeaking(false);
-    } else {
-      let speechText = content.split("FOLLOWUP:")[0];
+      return;
+    }
+    let speechText = textToSpeak || content.split('FOLLOWUP:')[0];
+    if (!textToSpeak) {
       speechText = speechText.replace(/\[CONTEXT_START\][\s\S]*?\[CONTEXT_END\]/, '').trim();
-      const utterance = new SpeechSynthesisUtterance(speechText);
-      
-      const voices = window.speechSynthesis.getVoices();
-      const preference = settings?.voicePreference || 'male';
-      
-      let selectedVoice = voices.find(v => 
-        preference === 'female' 
-          ? (v.name.toLowerCase().includes('female') || v.name.toLowerCase().includes('zira'))
-          : (v.name.toLowerCase().includes('male') || v.name.toLowerCase().includes('david'))
-      );
-      
-      if (selectedVoice) utterance.voice = selectedVoice;
-      utterance.onend = () => setIsSpeaking(false);
-      utterance.onerror = () => setIsSpeaking(false);
-      window.speechSynthesis.speak(utterance);
-      setIsSpeaking(true);
+    }
+    const voices = window.speechSynthesis.getVoices();
+    if (voices.length === 0) {
+      window.speechSynthesis.onvoiceschanged = () => {
+        window.speechSynthesis.onvoiceschanged = null;
+        speakText(speechText, langHint);
+      };
+      window.speechSynthesis.getVoices();
+    } else {
+      speakText(speechText, langHint);
     }
   };
 
+  // ── Translation ─────────────────────────────────────────────────────────────
+  // Translates the currently selected text (from the context menu selection)
+  const handleTranslate = async (lang) => {
+    const selectedText = searchState.selection;
+    if (!selectedText) return;
+    setSearchState(prev => ({ ...prev, show: false }));
+    // Immediately open the new tab and show loading
+    setTranslatingLang(lang);
+    setActiveTab(lang);
+    setIsTranslating(true);
+    try {
+      await onTranslate(selectedText, lang);
+    } finally {
+      setTranslatingLang(null);
+      setIsTranslating(false);
+    }
+  };
+
+  // ── Selection search ────────────────────────────────────────────────────────
   const executeSearch = async () => {
     if (!searchState.query.trim()) return;
     setSearchState(prev => ({ ...prev, isSearching: true }));
@@ -74,56 +161,58 @@ export default function MessageBubble({ id, _id, role, content, sources, followu
     const selection = window.getSelection().toString().trim();
     if (selection) {
       e.preventDefault();
-      setSearchState({
-        ...searchState,
-        show: true,
-        x: e.clientX,
-        y: e.clientY,
-        selection: selection,
-        query: '',
-        mode: 'search'
-      });
+      setSearchState({ ...searchState, show: true, x: e.clientX, y: e.clientY, selection, query: '', mode: 'search' });
     }
   };
 
-  let displayContent = content.split("FOLLOWUP:")[0];
+  let displayContent = content.split('FOLLOWUP:')[0];
   displayContent = displayContent.replace(/\[CONTEXT_START\][\s\S]*?\[CONTEXT_END\]/, '').trim();
 
+  // Derived data
+  const translationList = translations || [];
+  const activeTranslation = translationList.find(t => t.language === activeTab);
+  // Include the currently-loading language as a tab even before data arrives
+  const loadingTabLang = isTranslating ? translatingLang : null;
+  const tabLangs = [
+    ...translationList.map(t => t.language),
+    ...(loadingTabLang && !translationList.find(t => t.language === loadingTabLang) ? [loadingTabLang] : [])
+  ];
+  const showTabBar = tabLangs.length > 0 || isTranslating;
+  const tabs = ['original', ...tabLangs];
+
   return (
-    <div className={clsx("flex w-full mb-8 animate-slide-up", isUser ? "justify-end" : "justify-start")}>
-      <div className={clsx(
-        "flex max-w-[88%] md:max-w-[80%] gap-3 md:gap-4",
-        isUser ? "flex-row-reverse" : "flex-row"
-      )}>
+    <div className={clsx('flex w-full mb-8 animate-slide-up', isUser ? 'justify-end' : 'justify-start')}>
+      <div className={clsx('flex max-w-[88%] md:max-w-[80%] gap-3 md:gap-4', isUser ? 'flex-row-reverse' : 'flex-row')}>
         <div className={clsx(
-          "w-8 h-8 md:w-10 md:h-10 rounded-full flex items-center justify-center flex-shrink-0 mt-1 shadow-md",
-          isUser ? "bg-gradient-to-br from-gray-700 to-gray-900 text-white" : "bg-gradient-to-br from-emerald-500 to-emerald-700 text-white"
+          'w-8 h-8 md:w-10 md:h-10 rounded-full flex items-center justify-center flex-shrink-0 mt-1 shadow-md',
+          isUser ? 'bg-gradient-to-br from-gray-700 to-gray-900 text-white' : 'bg-gradient-to-br from-emerald-500 to-emerald-700 text-white'
         )}>
-          {isUser ? <User size={18} className="md:w-5 md:h-5" /> : <Bot size={18} className="md:w-5 md:h-5" />}
+          {isUser ? <User size={18} className="md:w-5 md:h-5" /> : <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 8V4H8"/><rect width="16" height="12" x="4" y="8" rx="2"/><path d="M2 14h2"/><path d="M20 14h2"/><path d="M15 13v2"/><path d="M9 13v2"/></svg>}
         </div>
 
         <div className="flex flex-col gap-1.5 min-w-0">
           {isUser && quotedContext && (
             <div className="self-end mb-1 max-w-[95%] animate-fade-in">
               <div className="bg-gray-100 dark:bg-gray-800/40 backdrop-blur-sm px-3 py-1.5 rounded-2xl rounded-tr-sm border-r-2 border-emerald-500/50 text-[11px] text-gray-500 dark:text-gray-400 italic leading-relaxed shadow-sm">
-                 {quotedContext}
+                {quotedContext}
               </div>
             </div>
           )}
 
-          <div 
+          <div
             onContextMenu={handleContextMenu}
             className={clsx(
-              "relative px-5 py-4 shadow-sm text-[15px] leading-relaxed group transition-all",
-              isUser 
-                ? "bg-gray-900 dark:bg-gray-100 text-white dark:text-gray-900 rounded-[24px] rounded-tr-[8px]" 
-                : "bg-white dark:bg-surface-darker border border-gray-200 dark:border-gray-700 text-gray-800 dark:text-gray-200 rounded-[24px] rounded-tl-[8px] hover:shadow-md"
+              'relative px-5 py-4 shadow-sm text-[15px] leading-relaxed group transition-all',
+              isUser
+                ? 'bg-gray-900 dark:bg-gray-100 text-white dark:text-gray-900 rounded-[24px] rounded-tr-[8px]'
+                : 'bg-white dark:bg-surface-darker border border-gray-200 dark:border-gray-700 text-gray-800 dark:text-gray-200 rounded-[24px] rounded-tl-[8px] hover:shadow-md'
             )}
           >
             {!isUser && (
               <>
+                {/* Top action bar */}
                 <div className="absolute -top-3 right-4 flex gap-1 opacity-0 group-hover:opacity-100 transition-all translate-y-2 group-hover:translate-y-0 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 shadow-lg rounded-lg p-1 z-10">
-                  <button onClick={handleSpeak} className="p-1.5 text-gray-500 hover:text-emerald-500 rounded-md transition-colors" title="Read aloud">
+                  <button onClick={() => handleSpeak()} className="p-1.5 text-gray-500 hover:text-emerald-500 rounded-md transition-colors" title="Read aloud (original)">
                     {isSpeaking ? <Square size={14} className="text-red-500 fill-current" /> : <Volume2 size={14} />}
                   </button>
                   <button onClick={handleCopy} className="p-1.5 text-gray-500 hover:text-blue-500 rounded-md transition-colors" title="Copy message">
@@ -131,53 +220,143 @@ export default function MessageBubble({ id, _id, role, content, sources, followu
                   </button>
                 </div>
 
-                <div className="absolute -bottom-3 -right-2 flex items-center gap-1 bg-white/90 dark:bg-surface-darker/90 backdrop-blur-md border border-gray-200 dark:border-gray-700 rounded-lg p-0.5 shadow-sm opacity-0 group-hover:opacity-100 transition-all translate-y-2 group-hover:translate-y-0 z-10">
-                  <button 
+                {/* Feedback buttons */}
+                <div
+                  onMouseEnter={() => setIsFeedbackHovered(true)}
+                  onMouseLeave={() => setIsFeedbackHovered(false)}
+                  className={clsx(
+                    'absolute -bottom-3 -right-2 flex items-center gap-1 bg-white/90 dark:bg-surface-darker/90 backdrop-blur-md border border-gray-200 dark:border-gray-700 rounded-lg p-0.5 shadow-sm transition-all z-10',
+                    feedback ? 'opacity-100 translate-y-0' : 'opacity-0 group-hover:opacity-100 translate-y-2 group-hover:translate-y-0'
+                  )}
+                >
+                  <button
                     onClick={() => onFeedback && onFeedback(content, feedback === 'up' ? null : 'up')}
-                    className={clsx("p-1 rounded-md transition-colors", feedback === 'up' ? "text-emerald-500 bg-emerald-500/10" : "text-gray-400 hover:text-emerald-500")}
+                    className={clsx('p-1 rounded-md transition-all',
+                      feedback === 'up' ? 'text-emerald-500 bg-emerald-500/10' : 'text-gray-400 hover:text-emerald-500',
+                      feedback === 'down' && !isFeedbackHovered ? 'hidden' : ''
+                    )}
+                    title="Helpful"
                   >
-                    <ThumbsUp size={12} fill={feedback === 'up' ? "currentColor" : "none"} />
+                    <ThumbsUp size={12} fill={feedback === 'up' ? 'currentColor' : 'none'} />
                   </button>
-                  <button 
+                  <button
                     onClick={() => onFeedback && onFeedback(content, feedback === 'down' ? null : 'down')}
-                    className={clsx("p-1 rounded-md transition-colors", feedback === 'down' ? "text-red-500 bg-red-500/10" : "text-gray-400 hover:text-red-500")}
+                    className={clsx('p-1 rounded-md transition-all',
+                      feedback === 'down' ? 'text-red-500 bg-red-500/10' : 'text-gray-400 hover:text-red-500',
+                      feedback === 'up' && !isFeedbackHovered ? 'hidden' : ''
+                    )}
+                    title="Not helpful"
                   >
-                    <ThumbsDown size={12} fill={feedback === 'down' ? "currentColor" : "none"} />
+                    <ThumbsDown size={12} fill={feedback === 'down' ? 'currentColor' : 'none'} />
                   </button>
                 </div>
               </>
             )}
 
-            <div className="prose prose-sm max-w-none dark:prose-invert break-words">
-              <ReactMarkdown 
-                remarkPlugins={[remarkGfm]}
-                components={{
-                  code({node, inline, className, children, ...props}) {
-                    const match = /language-(\w+)/.exec(className || '');
-                    const codeString = String(children).replace(/\n$/, '');
-                    if (!inline && match) {
-                      return (
-                        <div className="relative group/code mt-3 mb-5 shadow-lg rounded-lg overflow-hidden border border-gray-700 dark:border-gray-600">
-                          <div className="flex justify-between items-center bg-[#18181b] text-gray-400 text-xs px-4 py-2 border-b border-gray-700 dark:border-gray-600">
-                             <span className="font-mono text-[11px] uppercase">{match[1]}</span>
+            {/* ── Tab bar (Original + one per translation) ── */}
+            {showTabBar && (
+              <div className="flex gap-1 flex-wrap mb-3 -mx-1">
+                {tabs.map(tab => (
+                  <button
+                    key={tab}
+                    onClick={() => setActiveTab(tab)}
+                    className={clsx(
+                      'flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold uppercase tracking-wide transition-all border',
+                      activeTab === tab
+                        ? (tab === 'original'
+                            ? 'bg-gray-800 text-white border-gray-700 dark:bg-gray-200 dark:text-gray-900'
+                            : 'bg-indigo-500 text-white border-indigo-400 shadow-sm shadow-indigo-500/30')
+                        : 'text-gray-400 border-gray-200 dark:border-gray-700 hover:border-gray-400 hover:text-gray-600 dark:hover:text-gray-300'
+                    )}
+                  >
+                    {tab !== 'original' && <Globe size={9} />}
+                    {tab}
+                    {tab === translatingLang && isTranslating && (
+                      <Loader2 size={9} className="animate-spin ml-0.5" />
+                    )}
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {/* ── Content area ── */}
+            {activeTab === 'original' && !activeTranslation ? (
+              <div className="prose prose-sm max-w-none dark:prose-invert break-words">
+                <ReactMarkdown
+                  remarkPlugins={[remarkGfm]}
+                  components={{
+                    code({node, inline, className, children, ...props}) {
+                      const match = /language-(\w+)/.exec(className || '');
+                      const codeString = String(children).replace(/\n$/, '');
+                      if (!inline && match) {
+                        return (
+                          <div className="relative group/code mt-3 mb-5 shadow-lg rounded-lg overflow-hidden border border-gray-700 dark:border-gray-600">
+                            <div className="flex justify-between items-center bg-[#18181b] text-gray-400 text-xs px-4 py-2 border-b border-gray-700 dark:border-gray-600">
+                              <span className="font-mono text-[11px] uppercase">{match[1]}</span>
+                            </div>
+                            <SyntaxHighlighter {...props} children={codeString} style={vscDarkPlus} language={match[1]} PreTag="div" className="!mt-0 !bg-[#09090b] !rounded-none !text-[13px]" />
                           </div>
-                          <SyntaxHighlighter {...props} children={codeString} style={vscDarkPlus} language={match[1]} PreTag="div" className="!mt-0 !bg-[#09090b] !rounded-none !text-[13px]" />
-                        </div>
+                        );
+                      }
+                      return (
+                        <code {...props} className="bg-emerald-500/10 dark:bg-emerald-500/20 px-1.5 py-0.5 rounded text-emerald-700 dark:text-emerald-300 font-mono text-[13px] border border-emerald-500/20">
+                          {children}
+                        </code>
                       );
                     }
-                    return (
-                      <code {...props} className="bg-emerald-500/10 dark:bg-emerald-500/20 px-1.5 py-0.5 rounded text-emerald-700 dark:text-emerald-300 font-mono text-[13px] border border-emerald-500/20">
-                        {children}
-                      </code>
-                    );
-                  }
-                }}
-              >
-                {translation && !showOriginal ? translation.text : displayContent}
-              </ReactMarkdown>
-            </div>
+                  }}
+                >
+                  {displayContent}
+                </ReactMarkdown>
+              </div>
+            ) : isTranslating && activeTab === translatingLang && !activeTranslation ? (
+              // Loading skeleton while first translation is in-flight for this tab
+              <div className="animate-pulse space-y-2 py-1">
+                <div className="mb-3 px-3 py-2 bg-indigo-50/60 dark:bg-indigo-900/20 border-l-2 border-indigo-400 rounded-r-lg">
+                  <div className="text-[10px] font-bold text-indigo-500 dark:text-indigo-400 uppercase tracking-widest mb-1">Selected text</div>
+                  <div className="text-[12px] text-gray-600 dark:text-gray-400 italic leading-relaxed">
+                    {searchState.selection || '...'}
+                  </div>
+                </div>
+                <div className="flex items-center gap-1.5 mb-2">
+                  <Globe size={10} className="text-indigo-400" />
+                  <span className="text-[10px] font-bold text-indigo-500 uppercase tracking-widest">{activeTab}</span>
+                </div>
+                <div className="h-3 bg-gray-200 dark:bg-gray-700 rounded-full w-4/5" />
+                <div className="h-3 bg-gray-200 dark:bg-gray-700 rounded-full w-3/5" />
+                <div className="h-3 bg-gray-200 dark:bg-gray-700 rounded-full w-2/3" />
+                <div className="h-3 bg-gray-200 dark:bg-gray-700 rounded-full w-1/2" />
+              </div>
+            ) : (
+              <div className="animate-fade-in">
+                {/* Original selected snippet */}
+                <div className="mb-3 px-3 py-2 bg-indigo-50/60 dark:bg-indigo-900/20 border-l-2 border-indigo-400 rounded-r-lg">
+                  <div className="text-[10px] font-bold text-indigo-500 dark:text-indigo-400 uppercase tracking-widest mb-1">Selected text</div>
+                  <div className="text-[12px] text-gray-600 dark:text-gray-400 italic leading-relaxed line-clamp-3">
+                    {activeTranslation.selectedText}
+                  </div>
+                </div>
+                {/* Translated text */}
+                <div className="flex items-start justify-between gap-2 mb-1">
+                  <div className="flex items-center gap-1.5 text-[10px] font-bold text-indigo-600 dark:text-indigo-400 uppercase tracking-widest">
+                    <Globe size={10} /> {activeTranslation.language}
+                  </div>
+                  <button
+                    onClick={() => handleSpeak(activeTranslation.translatedText, activeTranslation.language)}
+                    className="p-1 text-gray-400 hover:text-indigo-500 rounded transition-colors flex-shrink-0"
+                    title={`Read in ${activeTranslation.language}`}
+                  >
+                    {isSpeaking ? <Square size={11} className="text-red-500 fill-current" /> : <Volume2 size={11} />}
+                  </button>
+                </div>
+                <div className="text-[14px] text-gray-700 dark:text-gray-200 leading-relaxed">
+                  {activeTranslation.translatedText}
+                </div>
+              </div>
+            )}
           </div>
 
+          {/* Context search results */}
           {contextSearches && contextSearches.length > 0 && (
             <div className="mt-4 space-y-3 pt-3 border-t border-gray-200 dark:border-gray-700">
               {contextSearches.map((res, idx) => (
@@ -193,6 +372,7 @@ export default function MessageBubble({ id, _id, role, content, sources, followu
             </div>
           )}
 
+          {/* Sources */}
           {sources && sources.length > 0 && (
             <div className="flex flex-wrap gap-2 mt-1 px-1">
               {sources.map((s, idx) => (
@@ -203,6 +383,7 @@ export default function MessageBubble({ id, _id, role, content, sources, followu
             </div>
           )}
 
+          {/* Follow-up suggestions */}
           {followups && followups.length > 0 && (
             <div className="flex flex-col gap-2 mt-4 px-1">
               <span className="text-[11px] text-gray-400 font-semibold uppercase tracking-wider">Suggested</span>
@@ -215,29 +396,29 @@ export default function MessageBubble({ id, _id, role, content, sources, followu
               </div>
             </div>
           )}
+
           <span className="text-[10px] text-gray-400 font-medium px-1 mt-1">
             {new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
           </span>
         </div>
       </div>
 
+      {/* ── Right-click context popup ── */}
       {searchState.show && (
-        <div 
+        <div
           className="fixed z-[100] bg-white/95 dark:bg-gray-800/95 backdrop-blur-xl border border-gray-300 dark:border-gray-600 shadow-2xl rounded-2xl p-4 flex flex-col gap-4 animate-in zoom-in-95 min-w-[340px] max-w-[400px]"
-          style={{ 
-            top: Math.min(searchState.y + 12, window.innerHeight - 260), 
-            left: Math.min(searchState.x, window.innerWidth - 360) 
-          }}
+          style={{ top: Math.min(searchState.y + 12, window.innerHeight - 260), left: Math.min(searchState.x, window.innerWidth - 360) }}
         >
           <div className="flex items-center gap-2 border-b border-gray-200 dark:border-gray-600 pb-3">
-             <button onClick={() => setSearchState(prev => ({ ...prev, mode: 'search' }))} className={clsx("flex-1 py-1.5 rounded-lg text-xs font-bold uppercase transition-all", searchState.mode === 'search' ? "bg-emerald-500 text-white shadow-lg" : "text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700")}>
-                Search
-             </button>
-             <button onClick={() => setSearchState(prev => ({ ...prev, mode: 'translate' }))} className={clsx("flex-1 py-1.5 rounded-lg text-xs font-bold uppercase transition-all", searchState.mode === 'translate' ? "bg-indigo-500 text-white shadow-lg" : "text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700")}>
-                Translate
-             </button>
-             <button onClick={() => setSearchState(prev => ({ ...prev, show: false }))} className="p-1.5 text-gray-400 hover:text-red-500 transition-colors"><X size={16}/></button>
+            <button onClick={() => setSearchState(prev => ({ ...prev, mode: 'search' }))} className={clsx('flex-1 py-1.5 rounded-lg text-xs font-bold uppercase transition-all', searchState.mode === 'search' ? 'bg-emerald-500 text-white shadow-lg' : 'text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700')}>
+              Search
+            </button>
+            <button onClick={() => setSearchState(prev => ({ ...prev, mode: 'translate' }))} className={clsx('flex-1 py-1.5 rounded-lg text-xs font-bold uppercase transition-all', searchState.mode === 'translate' ? 'bg-indigo-500 text-white shadow-lg' : 'text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700')}>
+              Translate
+            </button>
+            <button onClick={() => setSearchState(prev => ({ ...prev, show: false }))} className="p-1.5 text-gray-400 hover:text-red-500 transition-colors"><X size={16} /></button>
           </div>
+
           {searchState.mode === 'search' ? (
             <div className="relative">
               <input autoFocus type="text" value={searchState.query} onChange={(e) => setSearchState(prev => ({ ...prev, query: e.target.value }))} onKeyDown={(e) => e.key === 'Enter' && executeSearch()} placeholder="Ask about this selection..." className="w-full bg-gray-50 dark:bg-gray-900 border-none rounded-xl px-4 py-3 text-sm focus:ring-2 focus:ring-emerald-500/30 outline-none" />
@@ -246,11 +427,17 @@ export default function MessageBubble({ id, _id, role, content, sources, followu
           ) : (
             <div className="grid grid-cols-2 gap-2 max-h-48 overflow-y-auto">
               {['Hindi', 'Telugu', 'Tamil', 'Kannada', 'Malayalam', 'Bengali', 'Marathi', 'Gujarati', 'Spanish', 'French', 'German', 'Japanese'].map(lang => (
-                <button key={lang} onClick={async () => { setSearchState(prev => ({ ...prev, show: false })); await onTranslate(content, lang); }} className="px-3 py-2 text-xs text-left font-medium text-gray-600 dark:text-gray-300 hover:bg-indigo-50 dark:hover:bg-indigo-900/20 rounded-lg">{lang}</button>
+                <button key={lang} onClick={() => handleTranslate(lang)} className="px-3 py-2 text-xs text-left font-medium text-gray-600 dark:text-gray-300 hover:bg-indigo-50 dark:hover:bg-indigo-900/20 rounded-lg">{lang}</button>
               ))}
             </div>
           )}
-          <div className="px-3 py-2 bg-gray-50 dark:bg-black/20 rounded-lg text-[10px] text-gray-400 italic line-clamp-1">Selection: "{searchState.selection}"</div>
+
+          <div className="px-3 py-2 bg-gray-50 dark:bg-black/20 rounded-lg">
+            <span className="text-[10px] text-gray-400 font-semibold uppercase tracking-wider block mb-1">Selected text</span>
+            <div className="overflow-y-auto max-h-[60px] text-[11px] text-gray-500 dark:text-gray-400 italic leading-relaxed pr-1">
+              {searchState.selection}
+            </div>
+          </div>
         </div>
       )}
     </div>

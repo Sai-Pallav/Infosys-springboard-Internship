@@ -6,7 +6,7 @@ client = MongoClient(MONGODB_URI)
 db = client['rag_chatbot']
 collection = db['vectorStore']
 
-def retrieve_chunks(query, top_k=5, active_documents=None):
+def retrieve_chunks(query, top_k=5, active_documents=None, owner_id=None):
 
     try:
         embedding_result = get_embedding(query)
@@ -25,7 +25,9 @@ def retrieve_chunks(query, top_k=5, active_documents=None):
     try:
         query_filter = {}
         if active_documents is not None:
-            query_filter = {"source": {"$in": active_documents}}
+            query_filter["source"] = {"$in": active_documents}
+        if owner_id:
+            query_filter["ownerId"] = owner_id
             
         all_docs = list(collection.find(query_filter))
         if not all_docs:

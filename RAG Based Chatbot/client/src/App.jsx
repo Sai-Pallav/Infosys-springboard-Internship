@@ -90,7 +90,9 @@ function App() {
 
   const fetchDocuments = async () => {
     try {
-        const res = await fetch(`${API_BASE}/documents`);
+        const sid = currentSessionId || localStorage.getItem('rag_session_id');
+        const url = sid ? `${API_BASE}/documents?sessionId=${encodeURIComponent(sid)}` : `${API_BASE}/documents`;
+        const res = await fetch(url);
         if (res.ok) {
             const data = await res.json();
             setDocuments(data);
@@ -299,8 +301,9 @@ function App() {
     setIsLoading(true);
     const formData = new FormData();
     formData.append('file', file);
+    const sid = currentSessionId || localStorage.getItem('rag_session_id');
+    if (sid) formData.append('sessionId', sid);
     
-    // Use toast from dynamic context or import directly.
     const { toast } = await import('react-hot-toast');
     const loadingToast = toast.loading('Uploading and processing document...');
 
@@ -345,7 +348,7 @@ function App() {
       const response = await fetch(`${API_BASE}/ingest-url`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ url, isDeep })
+        body: JSON.stringify({ url, isDeep, sessionId: currentSessionId || localStorage.getItem('rag_session_id') || 'global' })
       });
 
       if (!response.ok) {
@@ -474,34 +477,31 @@ function App() {
     }
   };
 
-  const handleTranslateMessage = async (messageContent, language) => {
+  const handleTranslateMessage = async (selectedText, language, messageContent) => {
     try {
       const response = await fetch(`${API_BASE}/translate`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text: messageContent, language })
+        body: JSON.stringify({ text: selectedText, language })
       });
 
       if (!response.ok) throw new Error('Translation failed');
       const data = await response.json();
-      
-      const updatedMessages = messages.map(msg => 
-        msg.content === messageContent 
-          ? { ...msg, translation: { text: data.translatedText, language } } 
+
+      const newEntry = { selectedText, translatedText: data.translatedText, language };
+
+      const updatedMessages = messages.map(msg =>
+        msg.content === messageContent
+          ? { ...msg, translations: [...(msg.translations || []).filter(t => t.language !== language), newEntry] }
           : msg
       );
-      
       setMessages(updatedMessages);
 
-      // Persist translation to backend
       if (currentSessionId) {
         await fetch(`${API_BASE}/sessions/${currentSessionId}/message/translation`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ 
-            content: messageContent, 
-            translation: { text: data.translatedText, language } 
-          })
+          body: JSON.stringify({ content: messageContent, translation: newEntry })
         });
       }
     } catch (error) {

@@ -365,11 +365,11 @@ export default function ChatWindow({ messages, currentSessionId, onSendMessage, 
                   followups={msg.followups}
                   onFollowupClick={onSendMessage}
                   settings={settings}
-                  onTranslate={onTranslate}
+                  onTranslate={(selectedText, lang) => onTranslate(selectedText, lang, msg.content)}
                   onContextSearch={onContextSearch}
                   onFeedback={onMessageFeedback}
                   feedback={msg.feedback}
-                  translation={msg.translation}
+                  translations={msg.translations}
                   contextSearches={msg.contextSearches}
                   quotedContext={msg.quotedContext}
                 />

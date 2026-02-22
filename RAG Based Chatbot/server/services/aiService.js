@@ -94,7 +94,8 @@ class AIService {
             history: history,
             model: settings.model,
             system_prompt: settings.systemPrompt,
-            active_documents: settings.activeDocuments || []
+            active_documents: settings.activeDocuments || [],
+            owner_id: settings.sessionId || null
         };
 
         const pythonCommand = process.env.PYTHON_PATH || (process.platform === 'win32' ? 'python' : 'python3');

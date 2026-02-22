@@ -109,12 +109,49 @@ router.delete('/sessions/:id', async (req, res) => {
     }
 });
 
-// Get unique documents
+// Save feedback for a message
+router.post('/sessions/:id/message/feedback', async (req, res) => {
+    try {
+        const { messageContent, feedback } = req.body;
+        const conversation = await Conversation.findOne({ sessionId: req.params.id });
+        if (!conversation) return res.status(404).json({ error: 'Session not found' });
+        const msg = conversation.messages.find(m => m.content === messageContent);
+        if (msg) { msg.feedback = feedback; await conversation.save(); }
+        res.json({ success: true });
+    } catch (error) {
+        console.error('Error saving feedback:', error);
+        res.status(500).json({ error: 'Failed to save feedback' });
+    }
+});
+
+// Append a translation entry to a message (supports multiple translations per message)
+router.post('/sessions/:id/message/translation', async (req, res) => {
+    try {
+        const { content, translation } = req.body;
+        const conversation = await Conversation.findOne({ sessionId: req.params.id });
+        if (!conversation) return res.status(404).json({ error: 'Session not found' });
+        const msg = conversation.messages.find(m => m.content === content);
+        if (msg) {
+            if (!msg.translations) msg.translations = [];
+            const idx = msg.translations.findIndex(t => t.language === translation.language);
+            if (idx >= 0) msg.translations[idx] = translation;
+            else msg.translations.push(translation);
+            await conversation.save();
+        }
+        res.json({ success: true });
+    } catch (error) {
+        console.error('Error saving translation:', error);
+        res.status(500).json({ error: 'Failed to save translation' });
+    }
+});
+
+// Get unique documents (filtered by owner)
 router.get('/documents', async (req, res) => {
     try {
-        // We query MongoDB vector database for unique 'source' metadata
+        const { sessionId } = req.query;
         const collection = mongoose.connection.collection('vectorStore');
-        const uniqueDocs = await collection.distinct('source');
+        const filter = sessionId ? { ownerId: sessionId } : {};
+        const uniqueDocs = await collection.distinct('source', filter);
         res.json(uniqueDocs);
     } catch (error) {
         console.error("Error fetching documents:", error);
@@ -122,12 +159,15 @@ router.get('/documents', async (req, res) => {
     }
 });
 
-// Delete document chunks
+// Delete document chunks (filtered by owner)
 router.delete('/documents/:filename', async (req, res) => {
     try {
         const filename = req.params.filename;
+        const { sessionId } = req.query;
         const collection = mongoose.connection.collection('vectorStore');
-        const result = await collection.deleteMany({ source: filename });
+        const filter = { source: filename };
+        if (sessionId) filter.ownerId = sessionId;
+        const result = await collection.deleteMany(filter);
         res.json({ message: `Deleted ${result.deletedCount} chunks for ${filename}` });
     } catch (error) {
         console.error("Error deleting document:", error);
@@ -156,16 +196,23 @@ router.post('/chat', async (req, res) => {
         }
 
         if (!conversation) {
-            // Generate title from first 50 chars of query
             const title = query.length > 50 ? query.substring(0, 47) + '...' : query;
-            conversation = new Conversation({
-                sessionId: sessionId || 'anonymous-' + Date.now(),
-                title: title,
-                messages: []
-            });
+            try {
+                conversation = await Conversation.findOneAndUpdate(
+                    { sessionId: sessionId || ('anonymous-' + Date.now()) },
+                    { $setOnInsert: { sessionId, title, messages: [] } },
+                    { upsert: true, new: true }
+                );
+            } catch (dupErr) {
+                if (dupErr.code === 11000) {
+                    // Another request already created it — just fetch it
+                    conversation = await Conversation.findOne({ sessionId });
+                } else {
+                    throw dupErr;
+                }
+            }
         }
 
-        // If it was a default title but we have 0 messages (maybe forced sessionId), update title
         if (conversation.messages.length === 0 && (!conversation.title || conversation.title === 'New Conversation')) {
             conversation.title = query.length > 50 ? query.substring(0, 47) + '...' : query;
         }
@@ -175,21 +222,22 @@ router.post('/chat', async (req, res) => {
             content: msg.content
         }));
 
-        ragService.generateAnswerStream(query, history, { model, systemPrompt, activeDocuments },
+        ragService.generateAnswerStream(query, history, { model, systemPrompt, activeDocuments, sessionId },
             (text) => {
                 res.write(`data: ${JSON.stringify({ type: 'chunk', text })}\n\n`);
             },
             async (metadata) => {
-                // Save to Database
-                conversation.messages.push({ role: 'user', content: query, quotedContext: quotedContext });
-                conversation.messages.push({
+                // Re-fetch conversation to avoid stale state conflicts
+                const freshConv = await Conversation.findOne({ sessionId }) || conversation;
+                freshConv.messages.push({ role: 'user', content: query, quotedContext: quotedContext });
+                freshConv.messages.push({
                     role: 'assistant',
                     content: metadata.answer,
                     sources: metadata.sources || [],
                     followups: metadata.followups || []
                 });
-                conversation.lastUpdated = new Date();
-                await conversation.save();
+                freshConv.lastUpdated = new Date();
+                await freshConv.save();
 
                 res.write(`data: ${JSON.stringify({ type: 'metadata', sources: metadata.sources || [], followups: metadata.followups || [] })}\n\n`);
                 res.end();
@@ -244,7 +292,9 @@ router.post('/upload', upload.single('file'), (req, res) => {
 
     // Use python3 (standard for Render/Linux) or custom path
     const pythonCommand = process.env.PYTHON_PATH || (process.platform === 'win32' ? 'python' : 'python3');
-    const pythonProcess = spawn(pythonCommand, [pythonScriptPath, filePath]);
+    const sessionId = req.body.sessionId || 'global';
+    const args = [pythonScriptPath, filePath, sessionId];
+    const pythonProcess = spawn(pythonCommand, args);
 
     // Add a timeout for uploads (60 seconds)
     const timeout = setTimeout(() => {
@@ -313,8 +363,10 @@ router.post('/ingest-url', async (req, res) => {
     const pythonScriptPath = path.join(__dirname, '../python_engine/scrape.py');
     const pythonCommand = process.env.PYTHON_PATH || (process.platform === 'win32' ? 'python' : 'python3');
 
+    const sessionId = req.body.sessionId || 'global';
     const args = [pythonScriptPath, url];
     if (isDeep) args.push('--deep');
+    args.push(sessionId);
 
     const pythonProcess = spawn(pythonCommand, args);
 
