@@ -7,22 +7,30 @@ from config import GROQ_API_KEY, LLM_MODEL
 client = Groq(api_key=GROQ_API_KEY)
 
 def translate_text(text, target_language):
-    try:
-        system_prompt = f"You are a professional translator. Translate the following text into {target_language}. Maintain the original markdown formatting, code blocks, and tone. Output ONLY the translated text, nothing else."
-        
-        messages = [
-            {"role": "system", "content": system_prompt},
-            {"role": "user", "content": text}
-        ]
+    system_prompt = f"You are a professional translator. Translate the following text into {target_language}. Maintain the original markdown formatting, code blocks, and tone. Output ONLY the translated text, nothing else."
+    
+    messages = [
+        {"role": "system", "content": system_prompt},
+        {"role": "user", "content": text}
+    ]
 
-        completion = client.chat.completions.create(
-            messages=messages,
-            model=LLM_MODEL,
-        )
-        
-        return completion.choices[0].message.content.strip()
-    except Exception as e:
-        return f"Translation Error: {str(e)}"
+    max_retries = 3
+    retry_delay = 2
+
+    for attempt in range(max_retries):
+        try:
+            completion = client.chat.completions.create(
+                messages=messages,
+                model=LLM_MODEL,
+            )
+            return completion.choices[0].message.content.strip()
+        except Exception as api_err:
+            if attempt < max_retries - 1:
+                import time
+                time.sleep(retry_delay)
+                retry_delay *= 2
+            else:
+                return f"Translation Error: {str(api_err)}"
 
 if __name__ == "__main__":
     try:

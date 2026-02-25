@@ -1,7 +1,7 @@
 @echo off
 echo ===================================================
 echo   RAG Chatbot - Premium AI Assistant Launcher
-echo   Optimized for Production & Development
+echo   Features: Document RAG, Global AI, Web Search Fallback
 echo ===================================================
 
 cd /d "%~dp0"

@@ -31,7 +31,12 @@ The system implements a state-of-the-art **Streaming RAG Pipeline** using Server
     - The server establishes an SSE connection (`text/event-stream`).
     - AI tokens are streamed to the frontend in real-time as they are generated.
     - **Metadata Block**: Once generation is complete, the server sends a JSON block containing the sources (URLs/Filenames), follow-up question suggestions, and persistent `quotedContext`.
-4.  **Graceful Fallback**: If the AI API reaches a rate limit, the backend automatically switches to **Database-Only Mode**, returning raw relevant snippets to guarantee service availability.
+4.  **Graceful Fallback**:
+    - **Relevance Detection**: If the Vector Search yields results with a best score below **0.35**, the system flags the response as requiring fallback.
+    - **Interactive Options**: The UI displays a professional acknowledgement ("DIDN'T FIND ANY INFORMATION.") and offers two paths:
+        - **Ask AI**: Switches to General Knowledge mode, providing an answer based on the model's internal training data.
+        - **Search in Web**: Prepends a `[WEB_SEARCH]` prefix to the query, triggering a real-time search engine integration for up-to-date information.
+    - **Robustness**: The backend ensures that even "not found" responses are saved to the chat history correctly by preventing empty content database validation errors.
 
 ---
 

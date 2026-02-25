@@ -21,7 +21,7 @@ export default function SharedChatView() {
 
     const fetchSession = async () => {
       try {
-        const response = await fetch(`${API_BASE}/public/sessions/${sessionId}`);
+        const response = await fetch(`${API_BASE}/sessions/public/${sessionId}`);
         if (!response.ok) {
           throw new Error('Chat session not found or is private.');
         }
@@ -61,7 +61,7 @@ export default function SharedChatView() {
     setIsLoading(true);
     try {
       const newSessionId = 'sess-' + Date.now();
-      const response = await fetch(`${API_BASE}/clone`, {
+      const response = await fetch(`${API_BASE}/sessions/clone`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

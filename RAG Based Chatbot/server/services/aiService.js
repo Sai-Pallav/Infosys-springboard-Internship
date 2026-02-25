@@ -1,5 +1,6 @@
 const { spawn } = require('child_process');
 const path = require('path');
+const readline = require('readline');
 
 
 const PYTHON_SCRIPT_DIR = path.join(__dirname, '../python_engine');
@@ -94,16 +95,14 @@ class AIService {
             history: history,
             model: settings.model,
             system_prompt: settings.systemPrompt,
-            active_documents: settings.activeDocuments || [],
-            owner_id: settings.sessionId || null
+            active_documents: settings.activeDocuments || []
         };
 
         const pythonCommand = process.env.PYTHON_PATH || (process.platform === 'win32' ? 'python' : 'python3');
         const child = spawn(pythonCommand, [GENERATION_SCRIPT]);
-
-        const readline = require('readline');
         const rl = readline.createInterface({ input: child.stdout });
 
+        let metadataSent = false;
         rl.on('line', (line) => {
             if (!line.trim()) return;
             try {
@@ -113,6 +112,7 @@ class AIService {
                 } else if (parsed.type === 'status') {
                     if (onStatus) onStatus(parsed.text);
                 } else if (parsed.type === 'metadata') {
+                    metadataSent = true;
                     onMetadata(parsed);
                 } else if (parsed.type === 'error') {
                     onError(new Error(parsed.error));
@@ -132,9 +132,11 @@ class AIService {
 
         child.on('close', (code) => {
             console.log(`Python generation process exited with code ${code}`);
-            // If it exited with non-zero without sending metadata, it's an error
             if (code !== 0) {
                 onError(new Error(`AI engine exited with error code ${code}`));
+            } else if (!metadataSent) {
+                console.warn("Python exited code 0 but no metadata sent. Finalizing manually.");
+                onMetadata({ type: 'metadata', answer: '', sources: [], followups: [] });
             }
         });
 

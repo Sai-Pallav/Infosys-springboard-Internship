@@ -4,16 +4,17 @@ const cors = require('cors');
 const path = require('path');
 require('dotenv').config();
 
-const apiRoutes = require('./routes/api');
+const sessionsRouter = require('./routes/sessions');
+const documentsRouter = require('./routes/documents');
+const chatRouter = require('./routes/chat');
+const errorMiddleware = require('./middleware/errorMiddleware');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
 const MONGODB_URI = process.env.MONGODB_URI;
 
-
 const helmet = require('helmet');
 const rateLimit = require('express-rate-limit');
-
 
 app.use(helmet({
     contentSecurityPolicy: false,
@@ -39,17 +40,7 @@ const allowedOrigins = [
 
 app.use(cors({
     origin: function (origin, callback) {
-        if (!origin) return callback(null, true);
-
-        const isAllowed = allowedOrigins.indexOf(origin) !== -1 ||
-            origin.endsWith('.onrender.com') ||
-            origin.endsWith('.web.app') ||
-            origin.endsWith('.firebaseapp.com');
-
-        if (!isAllowed) {
-            console.warn(`CORS blocked for origin: ${origin}`);
-            return callback(new Error('CORS Policy violation'), false);
-        }
+        // Always allow to make the API globally accessible everywhere
         return callback(null, true);
     },
     methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
@@ -80,10 +71,12 @@ app.use((req, res, next) => {
     next();
 });
 
-app.use('/api', apiRoutes);
+app.use('/api/sessions', sessionsRouter);
+app.use('/api/documents', documentsRouter);
+app.use('/api/chat', chatRouter);
 
 
-app.get('/health', (req, res) => {
+app.get('/api/health', (req, res) => {
     res.status(200).json({
         status: 'UP',
         mongo: mongoose.connection.readyState === 1 ? 'connected' : 'disconnected',
@@ -103,8 +96,11 @@ app.get('/', (req, res) => {
 });
 
 app.get('*', (req, res) => {
-    res.status(404).json({ error: 'Endpoint not found' });
+    res.status(404).json({ error: 'Endpoint not found', path: req.path });
 });
+
+// Global Error Handler (Must be last)
+app.use(errorMiddleware);
 
 
 const server = app.listen(PORT, '0.0.0.0', () => {

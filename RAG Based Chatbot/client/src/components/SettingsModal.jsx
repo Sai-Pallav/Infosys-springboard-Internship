@@ -4,13 +4,13 @@ import { motion } from 'framer-motion';
 
 export default function SettingsModal({ isOpen, onClose, onSave, currentSettings }) {
   const [model, setModel] = useState(currentSettings?.model || 'llama-3.1-8b-instant');
-  const [systemPrompt, setSystemPrompt] = useState(currentSettings?.systemPrompt || 'You are a helpful, smart, kind, and efficient AI assistant. You always fulfill the user\'s requests to the best of your ability.');
+  const [systemPrompt, setSystemPrompt] = useState(currentSettings?.systemPrompt ?? '');
   const [voicePreference, setVoicePreference] = useState(currentSettings?.voicePreference || 'male');
 
   useEffect(() => {
     if (isOpen && currentSettings) {
       setModel(currentSettings.model || 'llama-3.1-8b-instant');
-      setSystemPrompt(currentSettings.systemPrompt || 'You are a helpful, smart, kind, and efficient AI assistant. You always fulfill the user\'s requests to the best of your ability.');
+      setSystemPrompt(currentSettings.systemPrompt ?? '');
       setVoicePreference(currentSettings.voicePreference || 'male');
     }
   }, [isOpen, currentSettings]);
@@ -53,8 +53,6 @@ export default function SettingsModal({ isOpen, onClose, onSave, currentSettings
               >
                 <option value="llama-3.1-8b-instant">LLaMA 3.1 (8B) - Fast & Capable</option>
                 <option value="llama-3.3-70b-versatile">LLaMA 3.3 (70B) - Highly Accurate</option>
-                <option value="mixtral-8x7b-32768">Mixtral 8x7B (Large Context)</option>
-                <option value="gemma2-9b-it">Gemma 2 (9B) (Google)</option>
               </select>
               <div className="absolute inset-y-0 right-0 flex items-center pr-3 pointer-events-none text-gray-400 group-focus-within:text-blue-500 transition-colors">
                 <ChevronDown size={18} />

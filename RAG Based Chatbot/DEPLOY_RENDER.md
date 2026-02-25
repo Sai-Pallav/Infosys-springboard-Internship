@@ -30,6 +30,7 @@ Scroll down to the **Environment Variables** section and add the following keys.
 | `GROQ_API_KEY` | *(Paste your actual API Key)* |
 | `MONGODB_URI` | *(Paste your actual MongoDB Connection String)* |
 | `HF_API_KEY` | *(Paste your actual Hugging Face Classic Token)* |
+| `GEMINI_API_KEY` | *(Paste your actual Google Gemini API Key)* |
 | `PYTHON_PATH` | `python3` |
 | `PORT` | `3000` |
 | `NODE_ENV` | `production` |

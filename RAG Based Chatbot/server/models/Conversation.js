@@ -36,6 +36,10 @@ const MessageSchema = new mongoose.Schema({
     quotedContext: {
         type: String,
         default: null
+    },
+    needsFallback: {
+        type: Boolean,
+        default: false
     }
 });
 
@@ -53,6 +57,10 @@ const ConversationSchema = new mongoose.Schema({
     lastUpdated: {
         type: Date,
         default: Date.now
+    },
+    isPinned: {
+        type: Boolean,
+        default: false
     }
 });
 

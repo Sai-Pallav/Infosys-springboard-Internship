@@ -4,6 +4,7 @@ import pdfplumber
 from pymongo import MongoClient
 from config import MONGODB_URI
 from embeddings import get_embeddings
+from chunkers import chunk_text
 
 client = MongoClient(MONGODB_URI)
 db = client['rag_chatbot']
@@ -22,13 +23,7 @@ def extract_text(file_path):
     else:
         raise ValueError("Unsupported file format. Only PDF and TXT are supported.")
 
-def chunk_text(text, chunk_size=500, overlap=50):
-    chunks = []
-    for i in range(0, len(text), chunk_size - overlap):
-        chunks.append(text[i:i + chunk_size])
-    return chunks
-
-def ingest_file(file_path, owner_id=None):
+def ingest_file(file_path):
     print(f"Ingesting {file_path}...")
     try:
         text = extract_text(file_path)
@@ -56,13 +51,8 @@ def ingest_file(file_path, owner_id=None):
             "embedding": embeddings[i] if isinstance(embeddings[i], list) else embeddings, 
             "source": os.path.basename(file_path)
         }
-        if owner_id:
-            doc["ownerId"] = owner_id
         documents.append(doc)
     
-    if len(documents) > 0 and isinstance(documents[0]['embedding'], float):
-        pass
-
     if documents:
         try:
             collection.insert_many(documents)
@@ -76,14 +66,13 @@ def ingest_file(file_path, owner_id=None):
 
 if __name__ == "__main__":
     if len(sys.argv) < 2:
-        print("Usage: python ingest.py <file_path> [owner_id]", file=sys.stderr)
+        print("Usage: python ingest.py <file_path>", file=sys.stderr)
         sys.exit(1)
     
     file_path = sys.argv[1]
-    owner_id = sys.argv[2] if len(sys.argv) > 2 else None
     
     if not os.path.exists(file_path):
         print(f"Error: File not found at {file_path}", file=sys.stderr)
         sys.exit(1)
         
-    ingest_file(file_path, owner_id)
+    ingest_file(file_path)

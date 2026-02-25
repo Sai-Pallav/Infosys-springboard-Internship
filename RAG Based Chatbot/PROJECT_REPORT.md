@@ -50,6 +50,7 @@ graph TD
 | **Frontend** | React 19, Vite, Tailwind CSS | Modular component architecture with premium design system. |
 | **Animations** | Framer Motion | Smooth transitions and glassmorphism effects. |
 | **Translation** | Python Engine (`translate.py`) | Contextual translation for multi-language support. 	|
+| **Fallback Search**| Python + Node.js Context | **Ask AI** & **Search in Web** flow for missing documents. |
 | **Smart Search** | Python Engine (`context_search.py`) | Floating context-aware RAG search on text selection. |
 | **Backend** | Node.js, Express | Middleware handling streaming, security, and RAG workers. |
 | **Storage** | MongoDB Atlas (M0) | Cloud vector store for document memory and chat sessions. |
@@ -71,6 +72,7 @@ graph TD
 ### Deployment Challenges & Solutions
 -   **Syntax Conflict**: Transitioning to Tailwind v4 required a shift from standard PostCSS to the native `@tailwindcss/vite` plugin to handle modern CSS layers.
 -   **Cold Starts**: Implemented a "Wake up" pulse animation in the UI to manage Render's free tier sleep cycles.
+-   **Fallback Robustness**: Resolved empty metadata issues by enforcing a minimum content policy, preventing Mongoose validation errors during "not found" scenarios.
 -   **Streaming Reliability**: Configured the backend to handle aborted connections gracefully, preventing memory leaks when users cancel a generation.
 
 ---

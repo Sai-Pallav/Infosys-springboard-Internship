@@ -31,19 +31,28 @@ def get_rag_contextual_answer(selected_text, query, active_docs=[], model=LLM_MO
     Mention clearly if the information comes from the 'Database' or from your 'General Knowledge' (AI).
     """
 
-    try:
-        completion = client.chat.completions.create(
-            messages=[{"role": "user", "content": prompt}],
-            model=model,
-            max_tokens=600
-        )
-        answer = completion.choices[0].message.content.strip()
-        return {
-            "answer": answer,
-            "source": source_label
-        }
-    except Exception as e:
-        return {"error": str(e)}
+    max_retries = 3
+    retry_delay = 2
+
+    for attempt in range(max_retries):
+        try:
+            completion = client.chat.completions.create(
+                messages=[{"role": "user", "content": prompt}],
+                model=model,
+                max_tokens=600
+            )
+            answer = completion.choices[0].message.content.strip()
+            return {
+                "answer": answer,
+                "source": source_label
+            }
+        except Exception as api_err:
+            if attempt < max_retries - 1:
+                import time
+                time.sleep(retry_delay)
+                retry_delay *= 2
+            else:
+                return {"error": f"API Error after multiple retries: {str(api_err)}"}
 
 if __name__ == "__main__":
     try:

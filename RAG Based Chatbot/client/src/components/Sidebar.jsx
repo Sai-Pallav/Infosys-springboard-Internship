@@ -1,29 +1,26 @@
-import { MessageSquare, Plus, Settings, Github, Menu, X, Trash2, FileText, Loader2, Moon, Sun, Link, Send, Search, Pencil, Check } from 'lucide-react';
+import { MessageSquare, Plus, Settings, Github, Menu, X, Trash2, FileText, Loader2, Moon, Sun, Link, Send, Search, Pencil, Check, Pin, PinOff, ChevronDown } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { clsx } from 'clsx';
-import { twMerge } from 'tailwind-merge';
+import { motion, AnimatePresence, LayoutGroup } from 'framer-motion';
 import { API_BASE } from '../config';
 import StatusIndicator from './StatusIndicator';
 
 export default function Sidebar({ 
   isOpen, setIsOpen, sessions, currentSessionId, onSelectSession, onNewChat, 
   onDeleteSession, onOpenSettings, settings, onSaveSettings,
-  documents, setDocuments, activeDocuments, setActiveDocuments, onUrlIngest,
-  backendStatus, onRenameSession, onClearAllSessions
+  documents, setDocuments, activeDocuments, setActiveDocuments, onRemoveDocument, onUrlIngest,
+  backendStatus, onRenameSession, onTogglePin, onClearAllSessions, isIngesting
 }) {
   const [searchTerm, setSearchTerm] = useState('');
   const [editingSessionId, setEditingSessionId] = useState(null);
   const [editTitle, setEditTitle] = useState('');
-  
-  const deleteDocument = async (filename) => {
-    try {
-        await fetch(`${API_BASE}/documents/${filename}`, { method: 'DELETE' });
-        setDocuments(prev => prev.filter(d => d !== filename));
-        setActiveDocuments(prev => prev.filter(d => d !== filename));
-    } catch (e) {
-        console.error("Failed to delete doc", e);
-    }
-  };
+  const [expandedGroups, setExpandedGroups] = useState({
+    pinned: true,
+    today: true,
+    yesterday: true,
+    previous: true
+  });
+  // Internal handlers removed in favor of props
 
   const toggleDocument = (filename) => {
     setActiveDocuments(prev => 
@@ -53,6 +50,47 @@ export default function Sidebar({
       onRenameSession(editingSessionId, editTitle.trim());
     }
     setEditingSessionId(null);
+  };
+
+  const groupSessions = (sessions) => {
+    const pinned = sessions.filter(s => s.isPinned);
+    const unpinned = sessions.filter(s => !s.isPinned);
+
+    const groups = {
+      pinned: pinned,
+      today: [],
+      yesterday: [],
+      previous: []
+    };
+
+    const now = new Date();
+    const todayStr = now.toDateString();
+    const yesterday = new Date(now);
+    yesterday.setDate(now.getDate() - 1);
+    const yesterdayStr = yesterday.toDateString();
+
+    unpinned.forEach(session => {
+      const d = new Date(session.lastUpdated);
+      if (d.toDateString() === todayStr) groups.today.push(session);
+      else if (d.toDateString() === yesterdayStr) groups.yesterday.push(session);
+      else groups.previous.push(session);
+    });
+
+    return groups;
+  };
+
+  const SearchHighlight = ({ text, term }) => {
+    if (!term.trim()) return <span>{text}</span>;
+    const parts = text.split(new RegExp(`(${term})`, 'gi'));
+    return (
+      <span>
+        {parts.map((part, i) => 
+          part.toLowerCase() === term.toLowerCase() 
+            ? <span key={i} className="bg-emerald-500/30 text-emerald-300 rounded-sm px-0.5">{part}</span> 
+            : part
+        )}
+      </span>
+    );
   };
   
   return (
@@ -99,6 +137,7 @@ export default function Sidebar({
               <Search size={14} className="text-gray-500 group-focus-within:text-emerald-500 transition-colors" />
             </div>
             <input 
+              id="sidebar-search"
               type="text"
               placeholder="Search chats..."
               value={searchTerm}
@@ -113,93 +152,173 @@ export default function Sidebar({
           <div className="sticky top-0 z-10 flex items-center justify-between px-5 py-2 bg-[#0c0c0c] border-b border-gray-800/50">
             <div className="text-xs font-semibold text-emerald-500/80 uppercase tracking-widest">History</div>
           </div>
-          <div className="overflow-y-auto px-3 py-2 space-y-1 scrollbar-hide flex-1">
-          {sessions.length === 0 ? (
-            <div className="text-xs text-gray-500 text-center py-6 border border-dashed border-gray-800 rounded-xl mx-2 bg-surface-darker/30">
-              No chat history
-            </div>
-          ) : (
-            sessions
-              .filter(s => s.title?.toLowerCase().includes(searchTerm.toLowerCase()))
-              .map((session, index) => (
-                <div 
-                  key={session.id || index}
-                  className={clsx(
-                    "group flex items-center gap-3 px-3 py-2.5 rounded-xl cursor-pointer transition-all text-sm font-medium border relative",
-                    session.id === currentSessionId ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/20 shadow-inner" : "text-gray-400 border-transparent hover:bg-surface-darker/50 hover:text-gray-200 hover:border-gray-700"
-                  )}
-                  onClick={() => {
-                     if (editingSessionId === session.id) return;
-                     onSelectSession(session.id);
-                     if (window.innerWidth < 1024) setIsOpen(false);
-                  }}
-                >
-                  <MessageSquare size={16} className={session.id === currentSessionId ? "text-emerald-500" : "text-gray-500"} />
-                  
-                  {editingSessionId === session.id ? (
-                    <input 
-                      autoFocus
-                      className="flex-1 bg-surface-darker border border-emerald-500/50 rounded px-2 py-0.5 text-xs text-white outline-none focus:ring-1 focus:ring-emerald-500"
-                      value={editTitle}
-                      onChange={(e) => setEditTitle(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter') handleSaveRename(e);
-                        if (e.key === 'Escape') setEditingSessionId(null);
-                      }}
-                      onClick={(e) => e.stopPropagation()}
-                      onBlur={handleSaveRename}
-                    />
-                  ) : (
-                    <span className="flex-1 truncate text-xs tracking-wide">{session.title || "New Conversation"}</span>
-                  )}
-                  
-                  <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                    {editingSessionId === session.id ? (
-                      <button 
-                        onClick={handleSaveRename}
-                        className="p-1.5 hover:bg-emerald-500/10 hover:text-emerald-400 rounded-lg transition-all"
-                      >
-                        <Check size={14} />
-                      </button>
-                    ) : (
-                      <>
-                        <button 
-                          onClick={(e) => handleStartRename(e, session)}
-                          className="p-1.5 hover:bg-gray-700/50 hover:text-white rounded-lg transition-all"
-                          title="Rename"
-                        >
-                          <Pencil size={12} />
-                        </button>
-                        <button 
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            onDeleteSession(session.id);
-                          }}
-                          className="p-1.5 hover:bg-red-500/10 hover:text-red-400 rounded-lg transition-all active:scale-90"
-                          title="Delete"
-                        >
-                          <Trash2 size={14} />
-                        </button>
-                      </>
-                    )}
-                  </div>
-                </div>
-              ))
-          )}
+          <div className="overflow-y-auto px-1 py-1 space-y-4 scrollbar-hide flex-1">
+            <LayoutGroup id="sidebar-history">
+            <AnimatePresence initial={false} mode="popLayout">
+            {sessions.length === 0 ? (
+              <motion.div 
+                key="empty-history"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                className="text-xs text-gray-500 text-center py-6 border border-dashed border-gray-800 rounded-xl mx-2 bg-surface-darker/30"
+              >
+                No chat history
+              </motion.div>
+            ) : (
+              (() => {
+                const filtered = sessions.filter(s => s.title?.toLowerCase().includes(searchTerm.toLowerCase()));
+                const grouped = groupSessions(filtered);
+                
+                const sections = [
+                  { id: 'pinned', label: 'Pinned', sessions: grouped.pinned },
+                  { id: 'today', label: 'Today', sessions: grouped.today },
+                  { id: 'yesterday', label: 'Yesterday', sessions: grouped.yesterday },
+                  { id: 'previous', label: 'Previous', sessions: grouped.previous }
+                ].filter(section => section.sessions.length > 0);
 
-          {sessions.length > 0 && (
-            <button 
-              onClick={() => {
-                if (confirm('Are you sure you want to clear all chat history?')) {
-                  onClearAllSessions();
-                }
-              }}
-              className="w-full flex items-center justify-center gap-2 px-3 py-2 mt-4 text-[10px] uppercase tracking-widest font-bold text-gray-500 hover:text-red-400 hover:bg-red-500/5 rounded-xl transition-all border border-transparent hover:border-red-500/20 active:scale-95"
-            >
-              <Trash2 size={12} />
-              <span>Clear All History</span>
-            </button>
-          )}
+                return sections.map((section) => (
+                  <div key={section.id} className="mb-2">
+                    {section.id !== 'pinned' && (
+                      <motion.div 
+                        whileHover={{ backgroundColor: 'rgba(255, 255, 255, 0.03)' }}
+                        whileTap={{ scale: 0.98 }}
+                        className="group/header px-4 py-1.5 flex items-center justify-between cursor-pointer rounded-lg mx-2 mb-1 transition-colors"
+                        onClick={() => setExpandedGroups(prev => ({ ...prev, [section.id]: !prev[section.id] }))}
+                      >
+                        <div className="text-[10px] uppercase tracking-[0.2em] font-black text-gray-500/60 dark:text-emerald-500/40">
+                          {section.label}
+                        </div>
+                        <ChevronDown 
+                          size={12} 
+                          className={clsx(
+                            "text-gray-600 transition-transform duration-300 ease-in-out",
+                            !expandedGroups[section.id] && "-rotate-90"
+                          )} 
+                        />
+                      </motion.div>
+                    )}
+                    
+                    <AnimatePresence initial={false}>
+                      {(section.id === 'pinned' || expandedGroups[section.id]) && (
+                        <motion.div
+                          key={`${section.id}-content`}
+                          initial={{ height: 0, opacity: 0 }}
+                          animate={{ height: 'auto', opacity: 1 }}
+                          exit={{ height: 0, opacity: 0 }}
+                          transition={{ duration: 0.3, ease: [0.4, 0, 0.2, 1] }}
+                          className="overflow-hidden"
+                        >
+                          {section.sessions.map((session) => (
+                            <motion.div 
+                              key={session.id}
+                              layoutId={session.id}
+                              initial={{ opacity: 0, scale: 0.95 }}
+                              animate={{ opacity: 1, scale: 1 }}
+                              exit={{ opacity: 0, scale: 0.95 }}
+                              className={clsx(
+                                "group flex items-center gap-3 px-3 py-2.5 rounded-xl cursor-pointer transition-all text-sm font-medium border relative mx-2 mb-1 overflow-hidden",
+                                session.id === currentSessionId ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/20 shadow-inner" : "text-gray-400 border-transparent hover:bg-surface-darker/50 hover:text-gray-200 hover:border-gray-700"
+                              )}
+                              onClick={() => {
+                                  if (editingSessionId === session.id) return;
+                                  onSelectSession(session.id);
+                                  if (window.innerWidth < 1024) setIsOpen(false);
+                              }}
+                            >
+                              <MessageSquare size={16} className={session.id === currentSessionId ? "text-emerald-500" : "text-gray-500"} />
+                              
+                              {editingSessionId === session.id ? (
+                                <input 
+                                  autoFocus
+                                  className="flex-1 bg-surface-darker border border-emerald-500/50 rounded px-2 py-0.5 text-xs text-white outline-none focus:ring-1 focus:ring-emerald-500"
+                                  value={editTitle}
+                                  onChange={(e) => setEditTitle(e.target.value)}
+                                  onKeyDown={(e) => {
+                                    if (e.key === 'Enter') handleSaveRename(e);
+                                    if (e.key === 'Escape') setEditingSessionId(null);
+                                  }}
+                                  onClick={(e) => e.stopPropagation()}
+                                  onBlur={handleSaveRename}
+                                />
+                              ) : (
+                                <div className="flex-1 min-w-0 flex flex-col">
+                                   <span className="truncate text-xs tracking-wide font-semibold flex items-center gap-1.5">
+                                     <SearchHighlight text={session.title || "New Conversation"} term={searchTerm} />
+                                     {session.isPinned && <Pin size={10} className="text-emerald-500 shrink-0" fill="currentColor" />}
+                                   </span>
+                                  <div className="flex items-center gap-2 mt-0.5">
+                                    <span className="text-[9px] text-gray-500 font-medium px-1.5 py-0.5 rounded-full bg-surface-dark/50 border border-gray-700/50">
+                                      {session.messages?.length || 0} msgs
+                                    </span>
+                                    <span className="text-[9px] text-gray-500 font-medium">
+                                      {session.messages?.reduce((acc, m) => acc + (m.content?.split(/\s+/).length || 0), 0) || 0} words
+                                    </span>
+                                  </div>
+                                </div>
+                              )}
+                              
+                              <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                                {editingSessionId === session.id ? (
+                                  <button 
+                                    onClick={handleSaveRename}
+                                    className="p-1.5 hover:bg-emerald-500/10 hover:text-emerald-400 rounded-lg transition-all"
+                                  >
+                                    <Check size={14} />
+                                  </button>
+                                ) : (
+                                  <>
+                                    <button 
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        onTogglePin(session.id, session.isPinned);
+                                      }}
+                                      className={clsx("p-1.5 rounded-lg transition-all", session.isPinned ? "text-emerald-500 bg-emerald-500/10" : "hover:bg-gray-700/50 hover:text-white")}
+                                      title={session.isPinned ? "Unpin" : "Pin"}
+                                    >
+                                      {session.isPinned ? <PinOff size={12} /> : <Pin size={12} />}
+                                    </button>
+                                    <button 
+                                      onClick={(e) => handleStartRename(e, session)}
+                                      className="p-1.5 hover:bg-gray-700/50 hover:text-white rounded-lg transition-all"
+                                      title="Rename"
+                                    >
+                                      <Pencil size={12} />
+                                    </button>
+                                    <button 
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        onDeleteSession(session.id);
+                                      }}
+                                      className="p-1.5 hover:bg-red-500/10 hover:text-red-400 rounded-lg transition-all active:scale-90"
+                                      title="Delete"
+                                    >
+                                      <Trash2 size={14} />
+                                    </button>
+                                  </>
+                                )}
+                              </div>
+                            </motion.div>
+                          ))}
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
+                  </div>
+                ));
+              })()
+            )}
+            </AnimatePresence>
+            </LayoutGroup>
+            {sessions.length > 0 && (
+              <motion.button 
+                layout
+                onClick={onClearAllSessions}
+                className="w-full flex items-center justify-center gap-2 px-3 py-2 mt-2 mb-4 text-[10px] uppercase tracking-widest font-bold text-gray-500 hover:text-red-400 hover:bg-red-500/5 rounded-xl transition-all border border-transparent hover:border-red-500/20 active:scale-95"
+              >
+                <Trash2 size={12} />
+                <span>Clear All History</span>
+              </motion.button>
+            )}
           </div>
         </div>
 
@@ -208,7 +327,20 @@ export default function Sidebar({
           <div className="sticky top-0 z-10 flex items-center justify-between px-5 py-2 bg-[#0c0c0c] border-b border-gray-800/50">
             <div className="text-xs font-semibold text-emerald-500/80 uppercase tracking-widest">Documents</div>
             <div className="flex items-center gap-1">
-              {documents.length > 0 && (
+              <AnimatePresence>
+                {isIngesting && (
+                  <motion.div
+                    initial={{ opacity: 0, scale: 0.8 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    exit={{ opacity: 0, scale: 0.8 }}
+                    className="flex items-center gap-2 px-2 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-500/30"
+                  >
+                    <Loader2 size={10} className="text-emerald-400 animate-spin" />
+                    <span className="text-[9px] font-bold text-emerald-400 uppercase tracking-tighter">Processing...</span>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+              {documents.length > 0 && !isIngesting && (
                 <button 
                   onClick={toggleAllDocuments}
                   className="text-[10px] uppercase tracking-wide font-medium text-emerald-400 hover:text-emerald-300 transition-colors px-1"
@@ -220,14 +352,28 @@ export default function Sidebar({
           </div>
           <div className="overflow-y-auto px-3 py-2 flex-1 scrollbar-hide">
 
+           <AnimatePresence initial={false}>
            {documents.length === 0 ? (
-             <div className="text-xs text-gray-500 text-center py-6 border border-dashed border-gray-700 rounded-xl mx-2 bg-surface-darker/30">
+             <motion.div 
+               key="empty-docs"
+               initial={{ opacity: 0 }}
+               animate={{ opacity: 1 }}
+               className="text-xs text-gray-500 text-center py-6 border border-dashed border-gray-700 rounded-xl mx-2 bg-surface-darker/30"
+             >
                No files uploaded
-             </div>
+             </motion.div>
            ) : (
              <div className="space-y-0.5 px-1">
                {documents.map((doc, idx) => (
-                 <div key={idx} className="group flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-surface-darker/50 transition-all text-sm border border-transparent hover:border-gray-700 cursor-pointer" onClick={() => toggleDocument(doc)}>
+                 <motion.div 
+                   key={doc}
+                   layout="position"
+                   initial={{ opacity: 0, height: 0 }}
+                   animate={{ opacity: 1, height: 'auto' }}
+                   exit={{ opacity: 0, height: 0 }}
+                   className="group flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-surface-darker/50 transition-all text-sm border border-transparent hover:border-gray-700 cursor-pointer overflow-hidden" 
+                   onClick={() => toggleDocument(doc)}
+                 >
                    <div className="relative flex items-center justify-center w-4 h-4">
                      <input 
                        type="checkbox" 
@@ -245,16 +391,17 @@ export default function Sidebar({
                      {doc}
                    </span>
                    <button 
-                     onClick={(e) => { e.stopPropagation(); deleteDocument(doc); }}
+                     onClick={(e) => { e.stopPropagation(); onRemoveDocument(doc); }}
                      className="opacity-0 group-hover:opacity-100 p-1.5 hover:bg-red-500/10 hover:text-red-400 text-gray-500 rounded-lg transition-all active:scale-90"
                      title="Delete document"
                    >
                      <Trash2 size={14} />
                    </button>
-                 </div>
+                 </motion.div>
                ))}
              </div>
            )}
+           </AnimatePresence>
           </div>
         </div>
 

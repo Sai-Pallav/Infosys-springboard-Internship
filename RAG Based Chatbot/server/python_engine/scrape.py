@@ -2,11 +2,15 @@ import os
 import sys
 import json
 import requests
+import warnings
 from bs4 import BeautifulSoup
 from urllib.parse import urlparse
 
 # Set a default USER_AGENT to prevent Langchain warnings down the pipeline
 os.environ["USER_AGENT"] = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36"
+
+# Suppress insecure request warnings when SSL verify is False
+requests.packages.urllib3.disable_warnings(requests.packages.urllib3.exceptions.InsecureRequestWarning)
 
 # Re-use the ingestion pipeline
 from config import MONGODB_URI
@@ -33,10 +37,14 @@ def extract_links(soup, base_url):
 def scrape_single_url(url, headers):
     print(f"Fetching content from: {url}", file=sys.stderr)
     try:
-        response = requests.get(url, headers=headers, timeout=15)
+        response = requests.get(url, headers=headers, timeout=20, verify=False)
         response.raise_for_status()
         
         soup = BeautifulSoup(response.content, 'html.parser')
+        
+        # Meta description/title as additional context
+        meta_desc = soup.find("meta", attrs={"name": "description"})
+        desc_text = meta_desc["content"] if meta_desc and meta_desc.get("content") else ""
         
         # Remove noisy elements
         for element in soup(["script", "style", "nav", "footer", "header", "aside"]):
@@ -51,7 +59,7 @@ def scrape_single_url(url, headers):
         print(f"Warning: Failed to fetch {url}: {e}", file=sys.stderr)
         return None, None, None
 
-def ingest_url(url, deep_crawl=False, owner_id=None):
+def ingest_url(url, deep_crawl=False):
     try:
         # Validate URL loosely
         parsed = urlparse(url)
@@ -109,26 +117,12 @@ def ingest_url(url, deep_crawl=False, owner_id=None):
         text = all_text
         
         if not text or len(text.strip()) < 50:
-             print(f"Warning: Extracted text is too short or empty. It might be a dynamic JS site.", file=sys.stderr)
+             print(f"Warning: Extracted text from {url} is too short ({len(text) if text else 0} chars). Site might be dynamic JS.", file=sys.stderr)
+             if not deep_crawl:
+                 raise ValueError("Could not extract enough text from this URL. Use Deep Crawl or try a different link.")
         
-        # Manually chunk the text (simple word-based chunking similar to ingest.py)
-        # Using langchain's RecursiveCharacterTextSplitter if available, or fallback
-        try:
-             from langchain.text_splitter import RecursiveCharacterTextSplitter
-             text_splitter = RecursiveCharacterTextSplitter(chunk_size=1000, chunk_overlap=200)
-             chunks = text_splitter.split_text(text)
-        except ImportError:
-             # Basic fallback chunking (paragraph-aware)
-             paragraphs = text.split('\n\n')
-             chunks = []
-             current_chunk = ""
-             for p in paragraphs:
-                 if len(current_chunk) + len(p) < 1000:
-                     current_chunk += p + "\n\n"
-                 else:
-                     if current_chunk: chunks.append(current_chunk.strip())
-                     current_chunk = p + "\n\n"
-             if current_chunk: chunks.append(current_chunk.strip())
+        from chunkers import chunk_text
+        chunks = chunk_text(text, chunk_size=1000, overlap=200)
              
         if not chunks:
              print("No chunks generated from extracted text.", file=sys.stderr)
@@ -148,8 +142,6 @@ def ingest_url(url, deep_crawl=False, owner_id=None):
                 "chunk_index": i,
                 "type": "web"
             }
-            if owner_id:
-                doc["ownerId"] = owner_id
             documents.append(doc)
             
         print("Connecting to MongoDB Atlas...", file=sys.stderr)
@@ -182,16 +174,11 @@ def ingest_url(url, deep_crawl=False, owner_id=None):
 
 if __name__ == "__main__":
     if len(sys.argv) < 2:
-        print("Usage: python scrape.py <url> [--deep] [owner_id]", file=sys.stderr)
+        print("Usage: python scrape.py <url> [--deep]", file=sys.stderr)
         print(json.dumps({"success": False, "error": "No URL provided"}))
         sys.exit(1)
         
     target_url = sys.argv[1]
     is_deep = '--deep' in sys.argv
-    owner_id = None
-    for arg in sys.argv[2:]:
-        if arg != '--deep':
-            owner_id = arg
-            break
     
-    ingest_url(target_url, is_deep, owner_id)
+    ingest_url(target_url, is_deep)

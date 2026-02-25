@@ -43,7 +43,7 @@ Send a user query to get an answer based on the knowledge base in real-time.
   
   **2. Metadata Block (Final)**:
   ```json
-  data: {"type": "metadata", "sources": ["docs.pdf"], "followups": ["Tell me about Paris"]}
+  data: {"type": "metadata", "sources": ["docs.pdf"], "followups": ["Tell me about Paris"], "needsFallback": false}
   ```
 
 ## 3. Translation
@@ -86,7 +86,7 @@ Used to save feedback or translations for specific messages.
   ```
 
 ### Fallback Behavior
-If the AI service (Groq) is down or quota is exceeded, the `answer` field will contain:
-> **AI Unavailable. Here are the most relevant results from the database:**
-> 1. Source: document.pdf
->    (Snippet of text...)
+The system automatically detects when information is missing from the database (best relevance score < 0.35). In such cases:
+1. The metadata field `needsFallback` is set to `true`.
+2. The UI displays **"DIDN'T FIND ANY INFORMATION."** and offers options for **"Ask AI"** (general knowledge) or **"Search in Web"**.
+3. If the external AI service is completely unavailable, the system switches to **Database-Only Mode** to provide raw document matches.
