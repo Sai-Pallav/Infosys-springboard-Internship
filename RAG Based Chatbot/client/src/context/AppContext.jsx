@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { apiService } from '../services/apiService';
 import { AppContext } from './AppContextCore';
+import { API_BASE } from '../config';
 
 export function AppProvider({ children }) {
     const [settings, setSettings] = useState(() => {
@@ -45,7 +46,8 @@ export function AppProvider({ children }) {
 
     const checkBackendStatus = async () => {
         try {
-            const res = await fetch('/api/health');
+            const healthUrl = `${apiService.API_BASE || API_BASE}/health`;
+            const res = await fetch(healthUrl);
             if (res.ok) setBackendStatus('online');
             else setBackendStatus('error');
         } catch {

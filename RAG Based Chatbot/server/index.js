@@ -33,9 +33,7 @@ const allowedOrigins = [
     'https://rag-based-chatbot-eacf7.web.app',
     'https://rag-based-chatbot-8huy.onrender.com',
     'http://localhost:3000',
-    'http://localhost:5173',
-    'http://localhost:5174',
-    'https://great-phones-invite.loca.lt'
+    'http://localhost:5173'
 ];
 
 app.use(cors({

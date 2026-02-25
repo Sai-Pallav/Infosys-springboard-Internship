@@ -67,7 +67,7 @@ graph TD
 
 ### Hosting Platforms
 -   **Frontend**: [Firebase Hosting](https://rag-based-chatbot-eacf7.web.app) (Global CDN).
--   **Backend**: [Render](https://rag-based-chatbot-backend.onrender.com) (Containerized Docker).
+-   **Backend**: [Render](https://rag-based-chatbot-8huy.onrender.com) (Containerized Docker).
 
 ### Deployment Challenges & Solutions
 -   **Syntax Conflict**: Transitioning to Tailwind v4 required a shift from standard PostCSS to the native `@tailwindcss/vite` plugin to handle modern CSS layers.

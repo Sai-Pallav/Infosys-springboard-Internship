@@ -19,11 +19,10 @@ git remote -v
 git checkout main 2>NUL || git checkout -b main
 
 
-:: 1. Stage and Commit local changes FIRST (Required for rebase)
-echo [1/4] Staging and Committing local changes...
-git add "Dockerfile" "render.yaml" -f
+:: 1. Stage and Commit local changes (Entire Root Folder)
+echo [1/4] Staging and Committing all project files...
 git add .
-git commit -m "Final Production synchronization: Smart Context, Translation, UI Refinements, and URL Ingestion Robustness Fix"
+git commit -m "Global Integration: Standardized Backend URL, Verified CORS, and Synchronized Root Folder"
 
 :: 2. Sync with Remote (Pull with rebase)
 echo [2/4] Pulling remote changes...
