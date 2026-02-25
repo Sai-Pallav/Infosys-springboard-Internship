@@ -7,7 +7,7 @@ import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter';
 import { vscDarkPlus } from 'react-syntax-highlighter/dist/esm/styles/prism';
 import toast from 'react-hot-toast';
 
-export default function MessageBubble({ id, _id, index, role, content, sources, followups, onFollowupClick, settings, onTranslate, onContextSearch, onFeedback, feedback, translations, contextSearches, quotedContext, timestamp, from_database, needsFallback, onProceed, onEdit }) {
+export default function MessageBubble({ id, _id, index, role, content, sources, followups, onFollowupClick, settings, onTranslate, onContextSearch, onFeedback, feedback, translations, contextSearches, quotedContext, timestamp, from_database, needsFallback, onEdit }) {
   const isUser = role === 'user';
   const [copied, setCopied] = useState(false);
   const [isSpeaking, setIsSpeaking] = useState(false);
@@ -511,36 +511,7 @@ export default function MessageBubble({ id, _id, index, role, content, sources, 
       </div>
     </div>
 
-    {/* ── Outside Container (Only for Fallback/Proceed Flow) ── */}
-    {!isUser && !isEditing && needsFallback && (
-      <div className="ml-11 md:ml-14 mt-4 flex flex-col gap-5 max-w-[88%] md:max-w-[75%] animate-fade-in">
-        <div className="p-5 bg-amber-500/5 border border-amber-500/20 rounded-[24px] shadow-sm">
-          <div className="flex items-center gap-2 mb-3 text-amber-600 dark:text-amber-400">
-            <Search size={16} />
-            <span className="text-[11px] font-bold uppercase tracking-wider">DIDN'T FIND ANY INFORMATION.</span>
-          </div>
-          <p className="text-[13px] text-gray-600 dark:text-gray-400 mb-4 leading-relaxed">
-            Would you like to expand the search to general knowledge or the web?
-          </p>
-          <div className="flex flex-wrap gap-2">
-            <button 
-              onClick={() => onProceed('ai')}
-              className="flex items-center gap-2 px-5 py-2.5 bg-emerald-500 hover:bg-emerald-600 text-white rounded-xl text-xs font-bold transition-all shadow-md shadow-emerald-500/20 active:scale-95"
-            >
-              <Zap size={14} />
-              <span>Ask AI</span>
-            </button>
-            <button 
-              onClick={() => onProceed('web')}
-              className="flex items-center gap-2 px-5 py-2.5 bg-gray-800 hover:bg-gray-700 text-white dark:bg-gray-200 dark:hover:bg-gray-100 dark:text-gray-900 rounded-xl text-xs font-bold transition-all active:scale-95"
-            >
-              <Globe size={14} />
-              <span>Search in Web</span>
-            </button>
-          </div>
-        </div>
-      </div>
-    )}
+
 
       {/* ── Right-click context popup ── */}
       {searchState.show && (

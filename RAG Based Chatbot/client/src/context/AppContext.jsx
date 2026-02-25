@@ -61,7 +61,6 @@ export function AppProvider({ children }) {
 
     const showToast = async (type, message) => {
         const { toast } = await import('react-hot-toast');
-        if (darkModeRef.current) return; 
         if (type === 'success') toast.success(message);
         else if (type === 'error') toast.error(message);
         else toast(message);

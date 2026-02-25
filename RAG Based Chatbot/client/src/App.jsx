@@ -120,7 +120,8 @@ function App() {
         content: `✅ **Webpage Ingested Successfully!**\n\nI have read ${numPages > 1 ? `**${numPages} pages** from` : 'the contents from'}: \`${url}\`. You can now ask me questions about it.` 
       }]);
     } catch (e) {
-      showToast('error', 'Ingestion failed');
+      const errMsg = e?.message || 'Failed to ingest URL';
+      showToast('error', errMsg);
     }
   };
 

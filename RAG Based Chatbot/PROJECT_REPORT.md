@@ -72,6 +72,7 @@ graph TD
 ### Deployment Challenges & Solutions
 -   **Syntax Conflict**: Transitioning to Tailwind v4 required a shift from standard PostCSS to the native `@tailwindcss/vite` plugin to handle modern CSS layers.
 -   **Cold Starts**: Implemented a "Wake up" pulse animation in the UI to manage Render's free tier sleep cycles.
+-   **Ingestion Robustness**: Fixed a critical infinite loop in the `chunk_text` logic that prevented large URLs (like Wikipedia) from being ingested. Added automated validation to ensure content is always digestible by the vector engine.
 -   **Fallback Robustness**: Resolved empty metadata issues by enforcing a minimum content policy, preventing Mongoose validation errors during "not found" scenarios.
 -   **Streaming Reliability**: Configured the backend to handle aborted connections gracefully, preventing memory leaks when users cancel a generation.
 

@@ -24,11 +24,15 @@ def chunk_text(text, chunk_size=1000, overlap=200):
         if chunk:
             chunks.append(chunk)
             
-        # Move start forward by chunk_size minus overlap
-        start = end - overlap
+        # Move start forward
+        next_start = end - overlap
+        if next_start <= start:
+            # Fallback if overlap would cause an infinite loop or no progress
+            start = end
+        else:
+            start = next_start
+            
         if start >= text_len or end == text_len:
             break
-        if start < 0:
-            start = 0
             
     return chunks

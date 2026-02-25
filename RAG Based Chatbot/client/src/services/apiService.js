@@ -103,7 +103,19 @@ class APIService {
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ url, isDeep })
         });
-        if (!res.ok) throw new Error('URL ingestion failed');
+        if (!res.ok) {
+            let errMsg = 'URL ingestion failed';
+            try {
+                const errData = await res.json();
+                errMsg = errData.error || errMsg;
+                // Clean up verbose Python error messages
+                if (errMsg.includes('Python script') && errMsg.includes('Stderr:')) {
+                    const stderrMatch = errMsg.match(/Stderr: (.+)/);
+                    if (stderrMatch) errMsg = stderrMatch[1].trim();
+                }
+            } catch (_) { }
+            throw new Error(errMsg);
+        }
         return res.json();
     }
 

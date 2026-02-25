@@ -19,15 +19,9 @@ def get_all_chunks():
 
 def generate_answer(query, history=[], model=LLM_MODEL, custom_system_prompt=None, active_documents=None):
     try:
-        is_web_search = query.startswith("[WEB_SEARCH]")
-        if is_web_search:
-            query = query.replace("[WEB_SEARCH]", "").strip()
-
         print(json.dumps({"type": "status", "text": "Searching knowledge base..."}), flush=True)
         
-        relevant_chunks = []
-        if not is_web_search:
-            relevant_chunks = retrieve_chunks(query, active_documents=active_documents)
+        relevant_chunks = retrieve_chunks(query, active_documents=active_documents)
         
         if not relevant_chunks:
             # Only sample if the query looks like a summary or overview request
@@ -47,6 +41,7 @@ def generate_answer(query, history=[], model=LLM_MODEL, custom_system_prompt=Non
             print("[INFO] No relevant documents found.", file=sys.stderr)
             context_text = "No relevant documents found."
             sources = []
+            best_score = 0
             print(json.dumps({"type": "status", "text": "No context found, using general knowledge..."}), flush=True)
         else:
             context_text = "\n\n".join([chunk.get('text', '') for chunk in relevant_chunks])
@@ -62,72 +57,47 @@ def generate_answer(query, history=[], model=LLM_MODEL, custom_system_prompt=Non
                 print(json.dumps({"type": "status", "text": f"Found {len(sources)} relevant source(s)..."}), flush=True)
         
         
-        has_real_context = len(relevant_chunks) > 0 and context_text != "No relevant documents found." and best_score >= 0.35
+        has_real_context = bool(relevant_chunks) and context_text != "No relevant documents found." and best_score >= 0.35
 
         # Status update: Thinking
         print(json.dumps({"type": "status", "text": "AI is thinking..."}), flush=True)
 
-        if is_web_search:
+        effective_base = custom_system_prompt if custom_system_prompt else base_prompt
+        if has_real_context:
+            # Mode: RAG - found relevant documents
             system_msg_content = (
-                f"You are a helpful assistant performing a WEB SEARCH for the user.\n\n"
-                f"The user specifically asked for web results because the database didn't have the info.\n"
-                f"Acknowledge this professionally: 'Based on my search of the web for \"{query}\"...'\n\n"
+                f"{effective_base}\n\n"
+                f"You are a strict RAG assistant. Use the provided <CONTEXT> from the database to answer. "
+                f"If the information is not present in the <CONTEXT>, you MUST start your response with: "
+                f"\"I couldn't find a direct answer to that in your uploaded documents, but based on general knowledge...\" "
+                f"and set NEEDS_FALLBACK: true in the metadata.\n\n"
+                f"<CONTEXT>\n{context_text}\n</CONTEXT>\n\n"
                 f"METADATA FORMAT (MANDATORY):\n"
                 f"At the very end of your response, append:\n"
                 f"__METADATA__\n"
                 f"RELEVANT: true\n"
-                f"FROM_DATABASE: false\n"
-                f"FOLLOWUPS: [\"Suggest 3 follow-up questions\"]\n"
+                f"FROM_DATABASE: true\n"
+                f"NEEDS_FALLBACK: false\n"
+                f"FOLLOWUPS: [\"3 related questions based on the context\"]\n\n"
+                f"IMPORTANT: DO NOT say 'NEEDS_FALLBACK' or 'RELEVANT' anywhere in the main response text. Only use them after the __METADATA__ marker.\n"
             )
         else:
-            effective_base = custom_system_prompt if custom_system_prompt else base_prompt
-            if active_documents is None or len(active_documents) == 0:
-                # Mode: General Assistant
-                print(json.dumps({"type": "status", "text": "Mode: General Assistant (No specific documents selected)"}), flush=True)
-                system_msg_content = (
-                    f"{effective_base}\n\n"
-                    f"You are currently in General Knowledge mode (no specific documents selected). "
-                    f"Answer based on your training data and the history provided.\n\n"
-                    f"METADATA FORMAT (MANDATORY):\n"
-                    f"At the very end of your response, append:\n"
-                    f"__METADATA__\n"
-                    f"RELEVANT: false\n"
-                    f"NEEDS_FALLBACK: false\n"
-                    f"FOLLOWUPS: [\"Suggest 3 follow-up questions related to this topic\"]\n"
-                )
-            else:
-                # Mode: RAG Assistant
-                if has_real_context:
-                    system_msg_content = (
-                        f"{effective_base}\n\n"
-                        f"You are a strict RAG assistant. Use the provided <CONTEXT> from the database to answer. "
-                        f"If the information is not present in the <CONTEXT>, you MUST start your response with: "
-                        f"\"I couldn't find a direct answer to that in your uploaded documents, but based on general knowledge...\" "
-                        f"and set NEEDS_FALLBACK: true in the metadata.\n\n"
-                        f"<CONTEXT>\n{context_text}\n</CONTEXT>\n\n"
-                        f"METADATA FORMAT (MANDATORY):\n"
-                        f"At the very end of your response, append:\n"
-                        f"__METADATA__\n"
-                        f"RELEVANT: true\n"
-                        f"FROM_DATABASE: true\n"
-                        f"NEEDS_FALLBACK: false\n"
-                        f"FOLLOWUPS: [\"3 related questions based on the context\"]\n\n"
-                        f"IMPORTANT: DO NOT say 'NEEDS_FALLBACK' or 'RELEVANT' anywhere in the main response text. Only use them after the __METADATA__ marker.\n"
-                    )
-                else:
-                    system_msg_content = (
-                        f"{effective_base}\n\n"
-                        f"The requested information is NOT in the provided documents. "
-                        f"You MUST provide a brief, professional acknowledgment. "
-                        f"MANDATORY TEXT: 'I couldn't find any direct information about \"{query}\" in your documents. However, I can provide general knowledge if you\\'d like.'\n\n"
-                        f"METADATA FORMAT (MANDATORY):\n"
-                        f"At the very end of your response, append:\n"
-                        f"__METADATA__\n"
-                        f"RELEVANT: false\n"
-                        f"FROM_DATABASE: false\n"
-                        f"NEEDS_FALLBACK: true\n"
-                        f"FOLLOWUPS: []\n"
-                    )
+            # Mode: Fallback - no relevant documents found (or no documents at all)
+            print(json.dumps({"type": "status", "text": "No relevant info found in documents..."}), flush=True)
+            system_msg_content = (
+                f"You are a professional AI assistant. The user asked: \"{query}\"\n\n"
+                f"You do NOT have any information about this topic in your knowledge base.\n"
+                f"Your ONLY response MUST be this exact sentence (do not add anything before or after it):\n"
+                f"\"The information regarding '{query}' is not available in the current knowledge base.\"\n\n"
+                f"DO NOT add any additional explanation, general knowledge, or elaboration. Output only that one sentence.\n\n"
+                f"METADATA FORMAT (MANDATORY):\n"
+                f"At the very end of your response, append:\n"
+                f"__METADATA__\n"
+                f"RELEVANT: false\n"
+                f"FROM_DATABASE: false\n"
+                f"NEEDS_FALLBACK: true\n"
+                f"FOLLOWUPS: []\n"
+            )
 
         system_msg = {
             "role": "system", 

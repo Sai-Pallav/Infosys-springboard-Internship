@@ -41,7 +41,7 @@ The system implements a state-of-the-art **Streaming RAG Pipeline** using Server
 ---
 
 ## 📂 Data Pipeline
-- **Ingestion**: PDFs, TXT files, and URLs are processed into 384-dimensional embeddings using the Hugging Face Inference API.
+- **Ingestion**: PDFs, TXT files, and URLs are processed into 384-dimensional embeddings using the Hugging Face Inference API. The system uses a **Loop-Safe Chunking Algorithm** that prevents hangs during the processing of large documents.
 - **Persistence**: Document chunks and their vectors are stored in the `vectorStore` collection. Chat sessions are persisted in the `conversations` collection.
 
 ---

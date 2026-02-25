@@ -23,7 +23,7 @@ git checkout main 2>NUL || git checkout -b main
 echo [1/4] Staging and Committing local changes...
 git add "Dockerfile" "render.yaml" -f
 git add .
-git commit -m "Final Production synchronization: Smart Context, Translation, and UI Contrast Refinements"
+git commit -m "Final Production synchronization: Smart Context, Translation, UI Refinements, and URL Ingestion Robustness Fix"
 
 :: 2. Sync with Remote (Pull with rebase)
 echo [2/4] Pulling remote changes...
