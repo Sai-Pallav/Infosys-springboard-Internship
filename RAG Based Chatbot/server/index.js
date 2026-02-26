@@ -31,15 +31,19 @@ app.use('/api', limiter);
 
 const allowedOrigins = [
     'https://rag-based-chatbot-eacf7.web.app',
-    'https://rag-based-chatbot-8huy.onrender.com',
+    'https://rag-based-chatbot-eacf7.firebaseapp.com',
+    'https://rag-chatbot-backend.onrender.com',
     'http://localhost:3000',
     'http://localhost:5173'
 ];
 
 app.use(cors({
     origin: function (origin, callback) {
-        // Always allow to make the API globally accessible everywhere
-        return callback(null, true);
+        if (!origin || allowedOrigins.includes(origin)) {
+            callback(null, true);
+        } else {
+            callback(new Error('Not allowed by CORS'));
+        }
     },
     methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
     allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With'],

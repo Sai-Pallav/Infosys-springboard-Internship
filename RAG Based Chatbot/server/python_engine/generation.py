@@ -59,45 +59,32 @@ def generate_answer(query, history=[], model=LLM_MODEL, custom_system_prompt=Non
         
         has_real_context = bool(relevant_chunks) and context_text != "No relevant documents found." and best_score >= 0.35
 
+        if not has_real_context:
+            fallback_text = f"The information regarding '{query}' is not available in the current knowledge base."
+            print(json.dumps({"type": "chunk", "text": fallback_text}), flush=True)
+            return fallback_text, [], [], False, True
+
         # Status update: Thinking
         print(json.dumps({"type": "status", "text": "AI is thinking..."}), flush=True)
 
         effective_base = custom_system_prompt if custom_system_prompt else base_prompt
-        if has_real_context:
-            # Mode: RAG - found relevant documents
-            system_msg_content = (
-                f"{effective_base}\n\n"
-                f"You are a strict RAG assistant. Use the provided <CONTEXT> from the database to answer. "
-                f"If the information is not present in the <CONTEXT>, you MUST start your response with: "
-                f"\"I couldn't find a direct answer to that in your uploaded documents, but based on general knowledge...\" "
-                f"and set NEEDS_FALLBACK: true in the metadata.\n\n"
-                f"<CONTEXT>\n{context_text}\n</CONTEXT>\n\n"
-                f"METADATA FORMAT (MANDATORY):\n"
-                f"At the very end of your response, append:\n"
-                f"__METADATA__\n"
-                f"RELEVANT: true\n"
-                f"FROM_DATABASE: true\n"
-                f"NEEDS_FALLBACK: false\n"
-                f"FOLLOWUPS: [\"3 related questions based on the context\"]\n\n"
-                f"IMPORTANT: DO NOT say 'NEEDS_FALLBACK' or 'RELEVANT' anywhere in the main response text. Only use them after the __METADATA__ marker.\n"
-            )
-        else:
-            # Mode: Fallback - no relevant documents found (or no documents at all)
-            print(json.dumps({"type": "status", "text": "No relevant info found in documents..."}), flush=True)
-            system_msg_content = (
-                f"You are a professional AI assistant. The user asked: \"{query}\"\n\n"
-                f"You do NOT have any information about this topic in your knowledge base.\n"
-                f"Your ONLY response MUST be this exact sentence (do not add anything before or after it):\n"
-                f"\"The information regarding '{query}' is not available in the current knowledge base.\"\n\n"
-                f"DO NOT add any additional explanation, general knowledge, or elaboration. Output only that one sentence.\n\n"
-                f"METADATA FORMAT (MANDATORY):\n"
-                f"At the very end of your response, append:\n"
-                f"__METADATA__\n"
-                f"RELEVANT: false\n"
-                f"FROM_DATABASE: false\n"
-                f"NEEDS_FALLBACK: true\n"
-                f"FOLLOWUPS: []\n"
-            )
+        # Mode: RAG - found relevant documents
+        system_msg_content = (
+            f"{effective_base}\n\n"
+            f"You are a strict RAG assistant. Use the provided <CONTEXT> from the database to answer. "
+            f"If the information is not present in the <CONTEXT>, you MUST start your response with: "
+            f"\"I couldn't find a direct answer to that in your uploaded documents, but based on general knowledge...\" "
+            f"and set NEEDS_FALLBACK: true in the metadata.\n\n"
+            f"<CONTEXT>\n{context_text}\n</CONTEXT>\n\n"
+            f"METADATA FORMAT (MANDATORY):\n"
+            f"At the very end of your response, append:\n"
+            f"__METADATA__\n"
+            f"RELEVANT: true\n"
+            f"FROM_DATABASE: true\n"
+            f"NEEDS_FALLBACK: false\n"
+            f"FOLLOWUPS: [\"3 related questions based on the context\"]\n\n"
+            f"IMPORTANT: DO NOT say 'NEEDS_FALLBACK' or 'RELEVANT' anywhere in the main response text. Only use them after the __METADATA__ marker.\n"
+        )
 
         system_msg = {
             "role": "system", 

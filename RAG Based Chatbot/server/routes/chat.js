@@ -56,8 +56,10 @@ router.post('/', async (req, res, next) => {
 
                 res.write(`data: ${JSON.stringify({
                     type: 'metadata',
+                    answer: metadata.answer || '',
                     sources: metadata.sources || [],
                     followups: metadata.followups || [],
+                    from_database: metadata.from_database || false,
                     needsFallback: metadata.needs_fallback || false
                 })}\n\n`);
                 res.end();

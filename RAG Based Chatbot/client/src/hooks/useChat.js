@@ -81,6 +81,15 @@ export function useChat(currentSessionId, setCurrentSessionId, settings, activeD
                     });
                 } else if (data.type === 'status') {
                     setCurrentStatus(data.text);
+                } else if (data.type === 'error') {
+                    console.error("Server stream error:", data.error);
+                    setMessages(prev => {
+                        const aiMsgExists = prev.find(msg => msg.id === aiMsgId);
+                        if (!aiMsgExists) {
+                            return [...prev, { role: 'assistant', content: "Error: " + data.error, id: aiMsgId, error: true }];
+                        }
+                        return prev.map(msg => msg.id === aiMsgId ? { ...msg, content: msg.content + "\n\nError: " + data.error, error: true } : msg);
+                    });
                 }
             }
         } catch (error) {
