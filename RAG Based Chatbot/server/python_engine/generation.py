@@ -72,17 +72,17 @@ def generate_answer(query, history=[], model=LLM_MODEL, custom_system_prompt=Non
         system_msg_content = (
             f"{effective_base}\n\n"
             f"You are a strict RAG assistant. Use the provided <CONTEXT> from the database to answer. "
-            f"If the information is not present in the <CONTEXT>, you MUST start your response with: "
-            f"\"I couldn't find a direct answer to that in your uploaded documents, but based on general knowledge...\" "
-            f"and set NEEDS_FALLBACK: true in the metadata.\n\n"
+            f"If the information is not present in the <CONTEXT>, your ONLY response MUST be exactly:\n"
+            f"\"The information regarding '{query}' is not available in the current knowledge base.\"\n"
+            f"DO NOT provide any general knowledge, solutions, or external web URLs. Do not attempt to answer the question if the answer is missing from the context.\n\n"
             f"<CONTEXT>\n{context_text}\n</CONTEXT>\n\n"
             f"METADATA FORMAT (MANDATORY):\n"
             f"At the very end of your response, append:\n"
             f"__METADATA__\n"
-            f"RELEVANT: true\n"
-            f"FROM_DATABASE: true\n"
-            f"NEEDS_FALLBACK: false\n"
-            f"FOLLOWUPS: [\"3 related questions based on the context\"]\n\n"
+            f"RELEVANT: true (set to false if answer is not in context)\n"
+            f"FROM_DATABASE: true (set to false if answer is not in context)\n"
+            f"NEEDS_FALLBACK: false (set to true if answer is not in context)\n"
+            f"FOLLOWUPS: [\"3 related questions based on the context\"] (set to [] if answer is not in context)\n\n"
             f"IMPORTANT: DO NOT say 'NEEDS_FALLBACK' or 'RELEVANT' anywhere in the main response text. Only use them after the __METADATA__ marker.\n"
         )
 
@@ -183,7 +183,7 @@ def generate_answer(query, history=[], model=LLM_MODEL, custom_system_prompt=Non
                             followups = json.loads(match.group(1))
                     except: pass
 
-                if not source_relevant:
+                if not source_relevant or needs_fallback:
                     followups = []
                     sources = []
                     
