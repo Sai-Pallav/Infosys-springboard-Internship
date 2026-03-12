@@ -1,4 +1,4 @@
-# Firebase Hosting Deployment (Frontend)
+# Deployment: Executive RAG Frontend on Firebase
 
 ## Prerequisites
 - Google Account

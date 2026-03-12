@@ -54,5 +54,15 @@ export function useDocuments() {
         }
     }, []);
 
-    return { documents, setDocuments, activeDocuments, setActiveDocuments, fetchDocuments, uploadFile, ingestUrl, removeDocument, isIngesting };
+    const renameDocument = useCallback(async (filename, newFilename) => {
+        try {
+            await apiService.renameDocument(filename, newFilename);
+            setDocuments(prev => prev.map(d => d === filename ? newFilename : d));
+            setActiveDocuments(prev => prev.map(d => d === filename ? newFilename : d));
+        } catch (e) {
+            console.error("Rename doc error", e);
+        }
+    }, []);
+
+    return { documents, setDocuments, activeDocuments, setActiveDocuments, fetchDocuments, uploadFile, ingestUrl, removeDocument, renameDocument, isIngesting };
 }

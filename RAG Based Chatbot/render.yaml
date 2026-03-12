@@ -1,4 +1,4 @@
-# Render Blueprint for RAG Chatbot Backend
+# Render Blueprint for Executive RAG Chatbot
 services:
   - type: web
     name: rag-chatbot-backend

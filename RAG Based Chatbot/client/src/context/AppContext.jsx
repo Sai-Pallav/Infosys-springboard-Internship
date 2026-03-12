@@ -74,7 +74,8 @@ export function AppProvider({ children }) {
             backendStatus, setBackendStatus,
             currentSessionId, setCurrentSessionId,
             showToast,
-            darkModeRef
+            darkModeRef,
+            checkBackendStatus
         }}>
             {children}
         </AppContext.Provider>

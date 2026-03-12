@@ -9,23 +9,41 @@ export default {
         extend: {
             colors: {
                 primary: {
-                    50: '#ecfdf5',
-                    100: '#d1fae5',
-                    200: '#a7f3d0',
-                    300: '#6ee7b7',
-                    400: '#34d399',
-                    500: '#10b981', // Emerald green main brand
-                    600: '#059669',
-                    700: '#047857',
-                    800: '#065f46',
-                    900: '#064e3b',
+                    50: '#eff6ff',
+                    100: '#dbeafe',
+                    200: '#bfdbfe',
+                    300: '#93c5fd',
+                    400: '#60a5fa',
+                    500: '#3b82f6',
+                    600: '#2563eb', // Updated primary color
+                    700: '#1d4ed8',
+                    800: '#1e40af',
+                    900: '#1e3a8a',
+                    950: '#172554',
                 },
-                surface: {
-                    light: '#ffffff',
-                    dark: '#121212',
-                    darker: '#0a0a0a',
-                    hoverLight: '#f3f4f6',
-                    hoverDark: '#1f2937',
+                'rag-blue': '#2563eb',
+                'rag-bg-main': '#f9fafb',
+                'rag-bg-sidebar': '#ffffff',
+                'rag-border': '#e5e7eb',
+                'rag-text-primary': '#111827',
+                'rag-text-secondary': '#4b5563',
+                celestial: {
+                    50: '#f8fafc',
+                    100: '#f1f5f9',
+                    200: '#e2e8f0',
+                    300: '#cbd5e1',
+                    400: '#94a3b8',
+                    500: '#64748b',
+                    600: '#475569',
+                    700: '#334155',
+                    800: '#1e293b',
+                    900: '#0f172a',
+                    950: '#101722', // Accurate Deep Navy from mockup
+                },
+                'background-dark': '#0f172a', // Main dark background
+                accent: {
+                    electric: '#00d2ff',
+                    deep: '#3a7bd5',
                 }
             },
             animation: {
@@ -44,8 +62,10 @@ export default {
                 }
             },
             boxShadow: {
-                'glass': '0 4px 30px rgba(0, 0, 0, 0.1)',
-                'glass-dark': '0 4px 30px rgba(255, 255, 255, 0.05)',
+                'glass': '0 8px 32px 0 rgba(31, 38, 135, 0.07)',
+                'glass-dark': '0 8px 32px 0 rgba(0, 0, 0, 0.37)',
+                'premium': '0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05)',
+                'primary': '0 10px 15px -3px rgba(60, 131, 246, 0.2)',
             }
         },
     },

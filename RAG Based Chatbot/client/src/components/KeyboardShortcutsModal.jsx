@@ -1,15 +1,15 @@
 import { motion, AnimatePresence } from 'framer-motion';
-import { X, Keyboard } from 'lucide-react';
+import { X, Keyboard, Zap } from 'lucide-react';
 
 const shortcuts = [
-  { keys: ['Ctrl', 'N'], label: 'New Chat' },
-  { keys: ['Ctrl', 'K'], label: 'Focus Search' },
-  { keys: ['Ctrl', 'B'], label: 'Toggle Sidebar' },
-  { keys: ['Ctrl', 'E'], label: 'Export Chat' },
-  { keys: ['Enter'], label: 'Send Message' },
-  { keys: ['Shift', 'Enter'], label: 'New Line in Input' },
-  { keys: ['Esc'], label: 'Close Modals / Stop Recording' },
-  { keys: ['?'], label: 'Open This Help Panel' },
+  { keys: ['Ctrl', 'N'], label: 'Initialize Session' },
+  { keys: ['Ctrl', 'K'], label: 'Trigger Research' },
+  { keys: ['Ctrl', 'B'], label: 'Toggle Navigation' },
+  { keys: ['Ctrl', 'E'], label: 'Export Intelligence' },
+  { keys: ['Enter'], label: 'Transmit Inquiry' },
+  { keys: ['Shift', 'Enter'], label: 'Cognitive Break' },
+  { keys: ['Esc'], label: 'Cease Operations' },
+  { keys: ['?'], label: 'Neural Map' },
 ];
 
 export default function KeyboardShortcutsModal({ isOpen, onClose }) {
@@ -17,39 +17,40 @@ export default function KeyboardShortcutsModal({ isOpen, onClose }) {
 
   return (
     <AnimatePresence>
-      <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
+      <div className="fixed inset-0 z-[200] flex items-center justify-center p-4">
         <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
+          initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
           onClick={onClose}
-          className="absolute inset-0 bg-black/50 backdrop-blur-sm"
+          className="absolute inset-0 bg-celestial-950/60 backdrop-blur-md"
         />
         <motion.div
           initial={{ opacity: 0, scale: 0.95, y: 16 }}
           animate={{ opacity: 1, scale: 1, y: 0 }}
           exit={{ opacity: 0, scale: 0.95, y: 16 }}
-          className="relative w-full max-w-sm bg-white dark:bg-surface-darker border border-gray-200 dark:border-gray-800 rounded-3xl shadow-2xl overflow-hidden"
+          className="relative w-full max-w-sm bg-white dark:bg-celestial-950 border border-rag-border dark:border-primary-500/20 rounded-[2.5rem] shadow-premium overflow-hidden"
         >
-          <div className="flex items-center justify-between p-5 border-b border-gray-100 dark:border-gray-800">
-            <div className="flex items-center gap-3">
-              <div className="p-2 bg-emerald-50 dark:bg-emerald-500/10 rounded-xl">
-                <Keyboard size={18} className="text-emerald-600 dark:text-emerald-400" />
+          <div className="flex items-center justify-between p-7 border-b border-rag-border/30 dark:border-celestial-800/30">
+            <div className="flex items-center gap-4">
+              <div className="p-3 bg-rag-blue text-white rounded-2xl shadow-lg">
+                <Keyboard size={20} />
               </div>
-              <h3 className="font-bold text-gray-900 dark:text-white">Keyboard Shortcuts</h3>
+              <div>
+                <h3 className="text-lg font-black text-rag-text-primary dark:text-white uppercase tracking-tight">Neural Map</h3>
+                <p className="text-[10px] font-bold text-rag-text-secondary uppercase tracking-widest">Efficiency Protocols</p>
+              </div>
             </div>
-            <button onClick={onClose} className="p-2 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-xl text-gray-400 transition-colors">
+            <button onClick={onClose} className="p-2 hover:bg-gray-100 dark:hover:bg-celestial-800 rounded-xl text-rag-text-secondary transition-colors">
               <X size={18} />
             </button>
           </div>
 
-          <div className="p-4 space-y-1.5">
+          <div className="p-6 space-y-2">
             {shortcuts.map(({ keys, label }) => (
-              <div key={label} className="flex items-center justify-between py-2 px-3 rounded-xl hover:bg-gray-50 dark:hover:bg-gray-800/50 transition-colors">
-                <span className="text-sm text-gray-600 dark:text-gray-300">{label}</span>
-                <div className="flex items-center gap-1">
+              <div key={label} className="flex items-center justify-between py-3 px-4 rounded-2xl hover:bg-gray-50 dark:hover:bg-celestial-900 transition-all group">
+                <span className="text-xs font-bold text-rag-text-secondary dark:text-celestial-300 group-hover:text-rag-blue transition-colors uppercase tracking-wider">{label}</span>
+                <div className="flex items-center gap-1.5">
                   {keys.map((k, i) => (
-                    <span key={i} className="px-2 py-0.5 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-md text-xs font-mono font-bold text-gray-700 dark:text-gray-300 shadow-sm">
+                    <span key={i} className="px-2.5 py-1 bg-white dark:bg-celestial-950 border border-rag-border dark:border-celestial-800 rounded-xl text-[10px] font-mono font-black text-rag-text-primary dark:text-celestial-100 shadow-sm">
                       {k}
                     </span>
                   ))}
@@ -58,8 +59,11 @@ export default function KeyboardShortcutsModal({ isOpen, onClose }) {
             ))}
           </div>
 
-          <div className="p-4 border-t border-gray-100 dark:border-gray-800">
-            <p className="text-center text-xs text-gray-400">Press <kbd className="px-1.5 py-0.5 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded text-[10px] font-mono">?</kbd> anytime to open this panel</p>
+          <div className="p-6 border-t border-rag-border/30 dark:border-celestial-800/30 bg-gray-50/50 dark:bg-celestial-950/30">
+            <div className="flex items-center justify-center gap-2 text-[10px] font-black text-rag-text-secondary uppercase tracking-[0.2em]">
+              <Zap size={10} className="text-rag-blue" />
+              Press <kbd className="px-1.5 py-0.5 bg-white dark:bg-celestial-900 border border-rag-border dark:border-celestial-800 rounded text-[9px] font-mono">?</kbd> for rapid overlay
+            </div>
           </div>
         </motion.div>
       </div>

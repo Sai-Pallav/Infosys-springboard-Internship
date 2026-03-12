@@ -1,7 +1,7 @@
 @echo off
 echo ===================================================
-echo   RAG Chatbot - Premium AI Assistant Launcher
-echo   Features: Document RAG, Global AI, Web Search Fallback
+echo   RAG Chatbot - Executive AI Assistant Launcher
+echo   Features: Document RAG, Global AI, Executive Minimalist UI
 echo ===================================================
 
 cd /d "%~dp0"
@@ -27,7 +27,7 @@ cd ..
 :: Set Python Encoding to UTF-8 to avoid Windows emoji crashes
 set PYTHONIOENCODING=utf-8
 
-echo [3/3] Starting Servers (Frontend & Backend)...
+echo [3/3] Starting Servers (Frontend ^& Backend)...
 echo.
 echo Launching Frontend Dev Server (Port 5173)...
 start cmd /k "cd client && npm run dev"

@@ -1,4 +1,4 @@
-# API Documentation
+# Executive RAG API Documentation
 
 Base URL: `https://<your-render-app>.onrender.com`
 

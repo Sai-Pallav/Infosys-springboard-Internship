@@ -1,4 +1,4 @@
-import { User, Bot, Copy, Check, Volume2, Square, ThumbsUp, ThumbsDown, Globe, Search, X, MessageSquare, Loader2, Zap, Sparkles, Pencil } from 'lucide-react';
+import { User, Copy, Check, Volume2, Square, ThumbsUp, ThumbsDown, Globe, Search, X, MessageCircle, Loader2, Cpu, Sparkles, Edit3, Link } from 'lucide-react';
 import { useState } from 'react';
 import { clsx } from 'clsx';
 import ReactMarkdown from 'react-markdown';
@@ -6,20 +6,20 @@ import remarkGfm from 'remark-gfm';
 import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter';
 import { vscDarkPlus } from 'react-syntax-highlighter/dist/esm/styles/prism';
 import toast from 'react-hot-toast';
+import { motion, AnimatePresence } from 'framer-motion';
 
-export default function MessageBubble({ id, _id, index, role, content, sources, followups, onFollowupClick, settings, onTranslate, onContextSearch, onFeedback, feedback, translations, contextSearches, quotedContext, timestamp, from_database, needsFallback, onEdit }) {
+export default function MessageBubble({ id, _id, index, role, content, sources, followups, onFollowupClick, settings, onTranslate, onContextSearch, onFeedback, feedback, translations, contextSearches, quotedContext, timestamp, from_database, onEdit }) {
   const isUser = role === 'user';
   const [copied, setCopied] = useState(false);
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [isTranslating, setIsTranslating] = useState(false);
   const [translatingLang, setTranslatingLang] = useState(null);
   const [isFeedbackHovered, setIsFeedbackHovered] = useState(false);
-  // "original" or a language name e.g. "Hindi"
   const [activeTab, setActiveTab] = useState('original');
   const [isEditing, setIsEditing] = useState(false);
   const [editText, setEditText] = useState(content);
+  const [showActions, setShowActions] = useState(false);
 
-  // Selection Search State
   const [searchState, setSearchState] = useState({
     show: false,
     x: 0,
@@ -30,7 +30,6 @@ export default function MessageBubble({ id, _id, index, role, content, sources, 
     mode: 'search'
   });
 
-  // ── Markdown stripper for TTS ───────────────────────────────────────────────
   const stripMarkdown = (text) => {
     return text
       .replace(/```[\s\S]*?```/g, '')
@@ -60,7 +59,6 @@ export default function MessageBubble({ id, _id, index, role, content, sources, 
       .trim();
   };
 
-  // ── Relative Timestamp ──────────────────────────────────────────────────────
   const getRelativeTime = (ts) => {
     if (!ts) return '';
     const diff = Math.floor((Date.now() - new Date(ts).getTime()) / 1000);
@@ -71,17 +69,21 @@ export default function MessageBubble({ id, _id, index, role, content, sources, 
     return new Date(ts).toLocaleDateString([], { month: 'short', day: 'numeric' });
   };
 
-  // ── Clipboard ───────────────────────────────────────────────────────────────
   const handleCopy = () => {
     navigator.clipboard.writeText(content);
     setCopied(true);
-    if (!settings?.darkMode) {
-      toast.success('Copied to clipboard!');
-    }
+    toast.success('Copied to clipboard', {
+      style: {
+        borderRadius: '12px',
+        background: '#1e293b',
+        color: '#fff',
+        fontSize: '12px',
+        fontWeight: 'bold',
+      },
+    });
     setTimeout(() => setCopied(false), 2000);
   };
 
-  // ── Speech synthesis ────────────────────────────────────────────────────────
   const speakText = (rawText, langHint) => {
     const speechText = stripMarkdown(rawText);
     const utterance = new SpeechSynthesisUtterance(speechText);
@@ -101,9 +103,6 @@ export default function MessageBubble({ id, _id, index, role, content, sources, 
         utterance.lang = langCode;
         utterance.voice = matchedVoice;
       } else {
-        if (!settings?.darkMode) {
-          toast(`No ${langHint} voice on this device. Reading in English.`, { icon: '🔊', duration: 3000 });
-        }
         utterance.lang = 'en-US';
       }
     } else {
@@ -127,7 +126,7 @@ export default function MessageBubble({ id, _id, index, role, content, sources, 
       setIsSpeaking(false);
       return;
     }
-    let speechText = textToSpeak || (content ? content.split('FOLLOWUP:')[0] : ''); // Guard content before .split()
+    let speechText = textToSpeak || (content ? content.split('FOLLOWUP:')[0] : '');
     if (!textToSpeak) {
       speechText = speechText.replace(/\[CONTEXT_START\][\s\S]*?\[CONTEXT_END\]/, '').trim();
     }
@@ -143,13 +142,10 @@ export default function MessageBubble({ id, _id, index, role, content, sources, 
     }
   };
 
-  // ── Translation ─────────────────────────────────────────────────────────────
-  // Translates the currently selected text (from the context menu selection)
   const handleTranslate = async (lang) => {
     const selectedText = searchState.selection;
     if (!selectedText) return;
     setSearchState(prev => ({ ...prev, show: false }));
-    // Immediately open the new tab and show loading
     setTranslatingLang(lang);
     setActiveTab(lang);
     setIsTranslating(true);
@@ -168,7 +164,6 @@ export default function MessageBubble({ id, _id, index, role, content, sources, 
     setIsEditing(false);
   };
 
-  // ── Selection search ────────────────────────────────────────────────────────
   const executeSearch = async () => {
     if (!searchState.query.trim()) return;
     setSearchState(prev => ({ ...prev, isSearching: true }));
@@ -194,10 +189,8 @@ export default function MessageBubble({ id, _id, index, role, content, sources, 
   let displayContent = content.split('FOLLOWUP:')[0];
   displayContent = displayContent.replace(/\[CONTEXT_START\][\s\S]*?\[CONTEXT_END\]/, '').trim();
 
-  // Derived data
   const translationList = translations || [];
   const activeTranslation = translationList.find(t => t.language === activeTab);
-  // Include the currently-loading language as a tab even before data arrives
   const loadingTabLang = isTranslating ? translatingLang : null;
   const tabLangs = [
     ...translationList.map(t => t.language),
@@ -207,349 +200,306 @@ export default function MessageBubble({ id, _id, index, role, content, sources, 
   const tabs = ['original', ...tabLangs];
 
   return (
-    <div className="flex flex-col w-full mb-10 animate-slide-up">
-      <div className={clsx('flex w-full', isUser ? 'justify-end' : 'justify-start')}>
-        <div className={clsx('flex max-w-[88%] md:max-w-[80%] gap-3 md:gap-4', isUser ? 'flex-row-reverse' : 'flex-row')}>
-        <div className={clsx(
-          'w-8 h-8 md:w-10 md:h-10 rounded-full flex items-center justify-center flex-shrink-0 mt-1 shadow-md',
-          isUser ? 'bg-gradient-to-br from-gray-700 to-gray-900 text-white' : 'bg-gradient-to-br from-emerald-500 to-emerald-700 text-white'
-        )}>
-          {isUser ? <User size={18} className="md:w-5 md:h-5" /> : <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 8V4H8"/><rect width="16" height="12" x="4" y="8" rx="2"/><path d="M2 14h2"/><path d="M20 14h2"/><path d="M15 13v2"/><path d="M9 13v2"/></svg>}
-        </div>
+    <motion.div 
+      initial={{ opacity: 0, y: 20, scale: 0.98 }}
+      animate={{ opacity: 1, y: 0, scale: 1 }}
+      transition={{ 
+        type: "spring",
+        stiffness: 260,
+        damping: 20
+      }}
+      className="flex flex-col w-full mb-12 last:mb-2 group/msg"
+    >
+      <div className={clsx('flex w-full items-start gap-4 max-w-4xl', isUser ? 'justify-end ml-auto' : 'flex-row')}>
 
-        <div className="flex flex-col gap-1.5 min-w-0">
+        {/* Avatar - Only for AI */}
+        {!isUser && (
+          <div className="h-8 w-8 flex-shrink-0 bg-rag-blue-light dark:bg-primary-500/20 text-rag-blue dark:text-primary-500 rounded-lg flex items-center justify-center border border-blue-200 dark:border-primary-500/30 shadow-sm">
+            <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+              <path d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2"></path>
+            </svg>
+          </div>
+        )}
+
+        {/* Content Container */}
+        <div className={clsx('flex flex-col min-w-0 flex-1', isUser ? 'items-end' : 'items-start')}>
           {isUser && quotedContext && (
-            <div className="self-end mb-1 max-w-[95%] animate-fade-in">
-              <div className="bg-gray-100 dark:bg-gray-800/40 backdrop-blur-sm px-3 py-1.5 rounded-2xl rounded-tr-sm border-r-2 border-emerald-500/50 text-[11px] text-gray-500 dark:text-gray-400 italic leading-relaxed shadow-sm">
-                {quotedContext}
-              </div>
-            </div>
+            <motion.div 
+              initial={{ opacity: 0, y: 5 }}
+              animate={{ opacity: 1, y: 0 }}
+              className="mb-2 max-w-[90%] px-4 py-2 bg-rag-blue/10 dark:bg-primary-500/10 backdrop-blur-md rounded-2xl border-r-2 border-rag-blue/50 dark:border-primary-500/50 text-[11px] text-rag-blue dark:text-primary-400 italic shadow-sm"
+            >
+              "{quotedContext}"
+            </motion.div>
           )}
 
           <div
             onContextMenu={handleContextMenu}
             className={clsx(
-              'relative text-[15px] leading-relaxed group transition-all',
-              isUser
-                ? (isEditing 
-                    ? 'bg-transparent text-white border-none shadow-none p-0' 
-                    : 'bg-gray-900 dark:bg-gray-100 text-white dark:text-gray-900 rounded-[24px] rounded-tr-[8px] px-5 py-4 shadow-sm')
-                : 'bg-white dark:bg-surface-darker border border-gray-200 dark:border-gray-700 text-gray-800 dark:text-gray-200 rounded-[24px] rounded-tl-[8px] hover:shadow-md px-5 py-4 shadow-sm'
+              'relative rounded-2xl transition-all duration-200 cursor-pointer',
+              isUser 
+                ? 'max-w-2xl bg-rag-blue dark:bg-primary-500 text-white px-6 py-3 shadow-lg rounded-tr-none'
+                : 'max-w-[85%] bg-white dark:bg-slate-900 text-rag-text-primary dark:text-slate-300 leading-relaxed space-y-4 px-6 py-5 border border-rag-border dark:border-primary-500/10 shadow-sm rounded-tl-none'
             )}
+            onClick={() => setShowActions(!showActions)}
           >
-            {isUser && !isEditing && (
-              <div className="absolute -top-3.5 left-4 flex gap-1 opacity-0 group-hover:opacity-100 transition-all translate-y-1 group-hover:translate-y-0 bg-white/95 dark:bg-gray-800/95 backdrop-blur-sm border border-gray-200 dark:border-gray-700 shadow-sm rounded-xl p-1 z-10">
-                <button 
-                  onClick={() => { setIsEditing(true); setEditText(content); }} 
-                  className="p-1.5 text-gray-500 hover:text-emerald-500 rounded-lg transition-colors" 
-                  title="Edit message"
-                >
-                  <Pencil size={14} />
-                </button>
-                <button 
-                  onClick={handleCopy} 
-                  className="p-1.5 text-gray-500 hover:text-blue-500 rounded-lg transition-colors" 
-                  title="Copy message"
-                >
-                  {copied ? <Check size={14} className="text-emerald-500" /> : <Copy size={14} />}
-                </button>
-              </div>
-            )}
+            {/* Floating Quick Actions Bar - Above Bubble */}
+            <AnimatePresence>
+              {showActions && !isEditing && (
+                <>
+                  <div 
+                    className="fixed inset-0 z-20 cursor-default" 
+                    onClick={(e) => { e.stopPropagation(); setShowActions(false); }} 
+                  />
+                  <motion.div 
+                    initial={{ opacity: 0, y: -10, scale: 0.95 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={{ opacity: 0, y: -10, scale: 0.95 }}
+                    className={clsx(
+                      'absolute -bottom-11 right-0 z-30 flex items-center gap-1.5 px-2 py-1.5',
+                      'bg-white/80 dark:bg-slate-900/80 backdrop-blur-md border border-rag-border dark:border-primary-500/20 shadow-premium rounded-xl'
+                    )}
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    {isUser ? (
+                      <button onClick={(e) => { e.stopPropagation(); setIsEditing(true); setEditText(content); }} className="p-1.5 hover:bg-rag-blue-light dark:hover:bg-primary-500/10 rounded-lg transition-colors text-gray-500 dark:text-slate-400 hover:text-rag-blue dark:hover:text-primary-500 cursor-pointer" title="Edit message"><Edit3 size={14} /></button>
+                    ) : (
+                      <>
+                        <button onClick={(e) => { e.stopPropagation(); handleSpeak(); }} className="p-1.5 hover:bg-rag-blue-light dark:hover:bg-primary-500/10 rounded-lg transition-colors text-gray-500 dark:text-slate-400 hover:text-rag-blue dark:hover:text-primary-500 cursor-pointer" title="Listen">
+                          {isSpeaking ? <Square size={14} className="text-red-500 fill-current" /> : <Volume2 size={14} />}
+                        </button>
+                        <button onClick={(e) => { e.stopPropagation(); onFeedback && onFeedback(content, feedback === 'up' ? null : 'up'); }} className={clsx('p-1.5 rounded-lg transition-all cursor-pointer', feedback === 'up' ? 'text-rag-blue dark:text-emerald-500' : 'text-gray-500 hover:text-rag-blue dark:hover:text-primary-500')} title="Helpful"><ThumbsUp size={14} fill={feedback === 'up' ? 'currentColor' : 'none'} /></button>
+                        <button onClick={(e) => { e.stopPropagation(); onFeedback && onFeedback(content, feedback === 'down' ? null : 'down'); }} className={clsx('p-1.5 rounded-lg transition-all cursor-pointer', feedback === 'down' ? 'text-red-500' : 'text-gray-500 hover:text-red-500')} title="Not helpful"><ThumbsDown size={14} fill={feedback === 'down' ? 'currentColor' : 'none'} /></button>
+                      </>
+                    )}
+                    <button onClick={(e) => { e.stopPropagation(); handleCopy(); }} className="p-1.5 hover:bg-rag-blue-light dark:hover:bg-primary-500/10 rounded-lg transition-colors text-gray-500 dark:text-slate-400 hover:text-rag-blue dark:hover:text-primary-500 cursor-pointer" title="Copy">
+                      {copied ? <Check size={14} className="text-green-500" /> : <Copy size={14} />}
+                    </button>
+                  </motion.div>
+                </>
+              )}
+            </AnimatePresence>
+
 
             {isEditing ? (
-              <div className="flex flex-col gap-3">
+              <div className="flex flex-col gap-4">
                 <textarea
                   autoFocus
                   value={editText}
                   onChange={(e) => setEditText(e.target.value)}
-                  placeholder="Edit..."
-                  className="w-full bg-black text-white rounded-2xl p-4 text-[15px] leading-relaxed focus:ring-0 outline-none resize-none min-h-[100px] border border-gray-700 shadow-inner"
+                  className="w-full bg-white dark:bg-primary-950 text-primary-900 dark:text-primary-50 rounded-2xl p-4 text-[15px] leading-relaxed outline-none border border-primary-500/30 shadow-inner min-h-[120px]"
                   onKeyDown={(e) => {
                     if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleSaveEdit(); }
                     if (e.key === 'Escape') setIsEditing(false);
                   }}
                 />
-                <div className="flex justify-end gap-2 px-1">
-                  <button 
-                    onClick={() => setIsEditing(false)}
-                    className="px-4 py-1.5 text-xs font-bold text-gray-500 dark:text-gray-400 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 hover:bg-gray-50 dark:hover:bg-gray-800 rounded-xl transition-all shadow-sm active:scale-95"
-                  >
-                    Cancel
-                  </button>
-                  <button 
-                    onClick={handleSaveEdit}
-                    disabled={!editText.trim() || editText === content}
-                    className="px-5 py-2 text-xs font-bold bg-emerald-500 hover:bg-emerald-400 text-white rounded-xl transition-all shadow-[0_4px_12px_rgba(16,185,129,0.3)] hover:shadow-[0_6px_20px_rgba(16,185,129,0.4)] ring-1 ring-emerald-400/50 active:scale-95 disabled:opacity-80 disabled:scale-100"
-                  >
-                    Save & Re-submit
-                  </button>
+                <div className="flex justify-end gap-2">
+                  <button onClick={() => setIsEditing(false)} className="px-4 py-2 text-sm font-bold text-rag-text-secondary hover:text-rag-text-primary transition-colors cursor-pointer">Cancel</button>
+                  <button onClick={handleSaveEdit} disabled={!editText.trim() || editText === content} className="px-5 py-2.5 bg-rag-blue text-white text-xs font-black uppercase tracking-widest rounded-xl hover:bg-blue-700 transition-all shadow-lg active:scale-95 disabled:opacity-50 cursor-pointer">Save Changes</button>
                 </div>
               </div>
             ) : (
               <>
-                {!isUser && (
-                  <>
-                    {/* Top action bar */}
-                    <div className="absolute -top-3 right-4 flex gap-1 opacity-0 group-hover:opacity-100 transition-all translate-y-2 group-hover:translate-y-0 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 shadow-lg rounded-lg p-1 z-10">
-                      <button onClick={() => handleSpeak()} className="p-1.5 text-gray-500 hover:text-emerald-500 rounded-md transition-colors" title="Read aloud (original)">
-                        {isSpeaking ? <Square size={14} className="text-red-500 fill-current" /> : <Volume2 size={14} />}
-                      </button>
-                      <button onClick={handleCopy} className="p-1.5 text-gray-500 hover:text-blue-500 rounded-md transition-colors" title="Copy message">
-                        {copied ? <Check size={14} className="text-emerald-500" /> : <Copy size={14} />}
-                      </button>
-                    </div>
-
-                    {/* Feedback buttons */}
-                    <div
-                      onMouseEnter={() => setIsFeedbackHovered(true)}
-                      onMouseLeave={() => setIsFeedbackHovered(false)}
-                      className={clsx(
-                        'absolute -bottom-3 -right-2 flex items-center gap-1 bg-white/90 dark:bg-surface-darker/90 backdrop-blur-md border border-gray-200 dark:border-gray-700 rounded-lg p-0.5 shadow-sm transition-all z-10',
-                        feedback ? 'opacity-100 translate-y-0' : 'opacity-0 group-hover:opacity-100 translate-y-2 group-hover:translate-y-0'
-                      )}
-                    >
-                      <button
-                        onClick={() => onFeedback && onFeedback(content, feedback === 'up' ? null : 'up')}
-                        className={clsx('p-1 rounded-md transition-all',
-                          feedback === 'up' ? 'text-emerald-500 bg-emerald-500/10' : 'text-gray-400 hover:text-emerald-500',
-                          feedback === 'down' && !isFeedbackHovered ? 'hidden' : ''
-                        )}
-                        title="Helpful"
-                      >
-                        <ThumbsUp size={12} fill={feedback === 'up' ? 'currentColor' : 'none'} />
-                      </button>
-                      <button
-                        onClick={() => onFeedback && onFeedback(content, feedback === 'down' ? null : 'down')}
-                        className={clsx('p-1 rounded-md transition-all',
-                          feedback === 'down' ? 'text-red-500 bg-red-500/10' : 'text-gray-400 hover:text-red-500',
-                          feedback === 'up' && !isFeedbackHovered ? 'hidden' : ''
-                        )}
-                        title="Not helpful"
-                      >
-                        <ThumbsDown size={12} fill={feedback === 'down' ? 'currentColor' : 'none'} />
-                      </button>
-                    </div>
-                  </>
-                )}
-
-                {/* ── Tab bar (Original + one per translation) ── */}
                 {showTabBar && (
-                  <div className="flex gap-1 flex-wrap mb-3 -mx-1">
+                  <div className="flex gap-2 flex-wrap mb-4 -mx-1">
                     {tabs.map(tab => (
                       <button
                         key={tab}
                         onClick={() => setActiveTab(tab)}
                         className={clsx(
-                          'flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold uppercase tracking-wide transition-all border',
+                          'px-3.5 py-1.5 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all border cursor-pointer',
                           activeTab === tab
-                            ? (tab === 'original'
-                                ? 'bg-gray-800 text-white border-gray-700 dark:bg-gray-200 dark:text-gray-900'
-                                : 'bg-indigo-500 text-white border-indigo-400 shadow-sm shadow-indigo-500/30')
-                            : 'text-gray-400 border-gray-200 dark:border-gray-700 hover:border-gray-400 hover:text-gray-600 dark:hover:text-gray-300'
+                            ? 'bg-rag-blue text-white border-rag-blue shadow-md'
+                            : 'text-rag-text-secondary dark:text-slate-400 border-rag-border dark:border-primary-500/20 hover:border-rag-blue/50'
                         )}
                       >
-                        {tab !== 'original' && <Globe size={9} />}
                         {tab}
-                        {tab === translatingLang && isTranslating && (
-                          <Loader2 size={9} className="animate-spin ml-0.5" />
-                        )}
+                        {tab === translatingLang && isTranslating && <Loader2 size={10} className="animate-spin ml-2 inline" />}
                       </button>
                     ))}
                   </div>
                 )}
 
-                {/* ── Content area ── */}
-                {activeTab === 'original' && !activeTranslation ? (
-                  <div className="prose prose-sm max-w-none dark:prose-invert break-words">
-                    <ReactMarkdown
-                      remarkPlugins={[remarkGfm]}
-                      components={{
-                        code({node, inline, className, children, ...props}) {
-                          const match = /language-(\w+)/.exec(className || '');
-                          const codeString = String(children).replace(/\n$/, '');
-                          if (!inline && match) {
-                            return (
-                              <div className="relative group/code mt-3 mb-5 shadow-lg rounded-lg overflow-hidden border border-gray-700 dark:border-gray-600">
-                                <div className="flex justify-between items-center bg-[#18181b] text-gray-400 text-xs px-4 py-2 border-b border-gray-700 dark:border-gray-600">
-                                  <span className="font-mono text-[11px] uppercase">{match[1]}</span>
-                                </div>
-                                <SyntaxHighlighter {...props} children={codeString} style={vscDarkPlus} language={match[1]} PreTag="div" className="!mt-0 !bg-[#09090b] !rounded-none !text-[13px]" />
-                              </div>
-                            );
-                          }
-                          return (
-                            <code {...props} className="bg-emerald-500/10 dark:bg-emerald-500/20 px-1.5 py-0.5 rounded text-emerald-700 dark:text-emerald-300 font-mono text-[13px] border border-emerald-500/20">
+                <div className="prose prose-sm max-w-none font-sans text-base leading-relaxed break-words">
+                  <ReactMarkdown
+                    remarkPlugins={[remarkGfm]}
+                    components={{
+                      table({node, children, ...props}) {
+                        return (
+                          <div className="bg-white dark:bg-primary-500/5 border border-rag-border dark:border-primary-500/20 rounded-xl overflow-hidden shadow-sm my-4">
+                            <table {...props} className="w-full text-left text-sm m-0 border-collapse">
                               {children}
-                            </code>
+                            </table>
+                          </div>
+                        )
+                      },
+                      thead({node, children, ...props}) {
+                        return (
+                          <thead {...props} className="bg-gray-50 dark:bg-primary-500/10 text-gray-400 dark:text-primary-500 font-bold uppercase tracking-wider">
+                            {children}
+                          </thead>
+                        )
+                      },
+                      th({node, children, ...props}) {
+                        return <th {...props} className="px-6 py-3 border-b border-rag-border dark:border-primary-500/10 border-0 m-0">{children}</th>
+                      },
+                      tbody({node, children, ...props}) {
+                        return <tbody {...props} className="divide-y divide-rag-border dark:divide-primary-500/10 text-gray-700 dark:text-slate-300">{children}</tbody>
+                      },
+                      td({node, children, ...props}) {
+                        // Check if children contain +/- to color code like the mockup
+                        const textContent = String(children);
+                        const isPositive = textContent.includes('+');
+                        const isNegative = textContent.includes('-');
+                        const className = clsx(
+                          "px-6 py-4 border-0 m-0",
+                          (isPositive || isNegative) && "font-bold",
+                          isPositive && "text-green-600 dark:text-emerald-500",
+                          isNegative && "text-red-600 dark:text-red-400"
+                        );
+                        return <td {...props} className={className}>{children}</td>
+                      },
+                      code({node, inline, className, children, ...props}) {
+                        const match = /language-(\w+)/.exec(className || '');
+                        const codeString = String(children).replace(/\n$/, '');
+                        if (!inline && match) {
+                          return (
+                            <div className="relative group/code my-6 shadow-md rounded-xl overflow-hidden border border-gray-200 dark:border-primary-500/20">
+                              <div className="flex justify-between items-center bg-gray-100 dark:bg-slate-900 text-gray-500 dark:text-slate-400 text-xs font-bold uppercase tracking-widest px-5 py-2 border-b border-gray-200 dark:border-primary-500/20">
+                                <span>{match[1]}</span>
+                                <button onClick={() => navigator.clipboard.writeText(codeString)} className="hover:text-rag-blue dark:hover:text-primary-500 transition-colors cursor-pointer"><Copy size={12} /></button>
+                              </div>
+                              <SyntaxHighlighter {...props} children={codeString} style={vscDarkPlus} language={match[1]} PreTag="div" className="!mt-0 !p-5 !text-[13px] !leading-relaxed" />
+                            </div>
                           );
                         }
-                      }}
-                    >
-                      {displayContent}
-                    </ReactMarkdown>
-                  </div>
-                ) : isTranslating && activeTab === translatingLang && !activeTranslation ? (
-                  // Loading skeleton while first translation is in-flight for this tab
-                  <div className="animate-pulse space-y-2 py-1">
-                    <div className="mb-3 px-3 py-2 bg-indigo-50/60 dark:bg-indigo-900/20 border-l-2 border-indigo-400 rounded-r-lg">
-                      <div className="text-[10px] font-bold text-indigo-500 dark:text-indigo-400 uppercase tracking-widest mb-1">Selected text</div>
-                      <div className="text-[12px] text-gray-600 dark:text-gray-400 italic leading-relaxed">
-                        {searchState.selection || '...'}
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-1.5 mb-2">
-                      <Globe size={10} className="text-indigo-400" />
-                      <span className="text-[10px] font-bold text-indigo-500 uppercase tracking-widest">{activeTab}</span>
-                    </div>
-                    <div className="h-3 bg-gray-200 dark:bg-gray-700 rounded-full w-4/5" />
-                    <div className="h-3 bg-gray-200 dark:bg-gray-700 rounded-full w-3/5" />
-                    <div className="h-3 bg-gray-200 dark:bg-gray-700 rounded-full w-2/3" />
-                    <div className="h-3 bg-gray-200 dark:bg-gray-700 rounded-full w-1/2" />
-                  </div>
-                ) : activeTranslation ? (
-                  <div className="animate-fade-in">
-                    {/* Original selected snippet */}
-                    <div className="mb-3 px-3 py-2 bg-indigo-50/60 dark:bg-indigo-900/20 border-l-2 border-indigo-400 rounded-r-lg">
-                      <div className="text-[10px] font-bold text-indigo-500 dark:text-indigo-400 uppercase tracking-widest mb-1">Selected text</div>
-                      <div className="text-[12px] text-gray-600 dark:text-gray-400 italic leading-relaxed line-clamp-3">
-                        {activeTranslation.selectedText}
-                      </div>
-                    </div>
-                    {/* Translated text */}
-                    <div className="flex items-start justify-between gap-2 mb-1">
-                      <div className="flex items-center gap-1.5 text-[10px] font-bold text-indigo-600 dark:text-indigo-400 uppercase tracking-widest">
-                        <Globe size={10} /> {activeTranslation.language}
-                      </div>
-                      <button
-                        onClick={() => handleSpeak(activeTranslation.translatedText, activeTranslation.language)}
-                        className="p-1 text-gray-400 hover:text-indigo-500 rounded transition-colors flex-shrink-0"
-                        title={`Read in ${activeTranslation.language}`}
-                      >
-                        {isSpeaking ? <Square size={11} className="text-red-500 fill-current" /> : <Volume2 size={11} />}
-                      </button>
-                    </div>
-                    <div className="text-[14px] text-gray-700 dark:text-gray-200 leading-relaxed">
-                      {activeTranslation.translatedText}
-                    </div>
-                  </div>
-                ) : null}
+                        return (
+                          <code {...props} className="bg-gray-100 dark:bg-primary-500/10 px-2 py-0.5 rounded-md text-gray-700 dark:text-primary-400 font-mono text-[13px] border border-gray-200 dark:border-transparent">
+                            {children}
+                          </code>
+                        );
+                      }
+                    }}
+                  >
+                    {activeTab === 'original' ? displayContent : (activeTranslation?.translatedText || '...')}
+                  </ReactMarkdown>
+                </div>
 
-                {/* Context search results (Now inside the bubble) */}
-                {contextSearches && contextSearches.length > 0 && (
-                  <div className="mt-4 space-y-3 pt-3 border-t border-gray-100 dark:border-gray-800">
-                    <div className="flex items-center gap-2 px-1 mb-1">
-                      <MessageSquare size={11} className="text-emerald-500" />
-                      <span className="text-[10px] text-gray-400 font-bold uppercase tracking-widest">Context Focus</span>
-                    </div>
-                    {contextSearches.map((res, idx) => (
-                      <div key={idx} className="bg-emerald-50/20 dark:bg-emerald-900/5 border border-emerald-100/30 dark:border-emerald-800/10 rounded-xl p-3 shadow-sm">
-                        <div className="flex items-center justify-between mb-1.5 text-[9px] font-bold text-emerald-600 dark:text-emerald-400 uppercase tracking-widest">
-                          <span className="flex items-center gap-2">Selection Context</span>
-                          {res.source && <span className="bg-emerald-500/10 px-2 py-0.5 rounded-full">{res.source}</span>}
+                {/* Sub-components: Search results, Sources, etc. */}
+                <AnimatePresence>
+                  {contextSearches?.length > 0 && (
+                    <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} className="mt-6 pt-5 border-t border-rag-border dark:border-primary-500/10 space-y-4">
+                      <div className="flex items-center gap-2 text-[10px] font-bold text-rag-text-secondary dark:text-slate-500 uppercase tracking-widest"><MessageSquare size={12} /> Context Search</div>
+                      {contextSearches.map((res, idx) => (
+                        <div key={idx} className="bg-gray-50/50 dark:bg-celestial-950/30 border border-rag-border dark:border-primary-500/10 rounded-2xl p-4 shadow-sm group/res transition-all hover:bg-white dark:hover:bg-celestial-900/50">
+                          <div className="text-[14px] font-bold text-rag-text-primary dark:text-slate-100 mb-2">Q: {res.query}</div>
+                          <div className="text-[13px] text-rag-text-secondary dark:text-slate-400 leading-relaxed">{res.answer}</div>
+                          {res.source && <div className="mt-3 text-[10px] font-bold text-rag-blue dark:text-primary-500 uppercase">Source: {res.source}</div>}
                         </div>
-                        <div className="text-[12px] font-semibold text-gray-800 dark:text-gray-200 mb-1.5">Q: {res.query}</div>
-                        <div className="text-[12px] text-gray-600 dark:text-gray-400 leading-relaxed bg-white/40 dark:bg-black/20 p-2.5 rounded-lg border border-gray-50/50 dark:border-gray-800/30">{res.answer}</div>
-                      </div>
-                    ))}
-                  </div>
-                )}
-
-                {/* Sources - Citation chips (Now inside the bubble) */}
-                {sources && sources.length > 0 && (
-                  <div className="flex flex-col gap-2 mt-4 pt-3 border-t border-gray-100 dark:border-gray-800 px-1 animate-fade-in">
-                    <div className="flex items-center gap-1.5 mb-1 w-full">
-                      <Globe size={10} className="text-gray-400" />
-                      <span className="text-[10px] text-gray-400 font-bold uppercase tracking-wider">Reference Sources</span>
-                    </div>
-                    <div className="flex flex-wrap gap-2">
-                      {sources.map((s, idx) => (
-                        <span key={idx} className="text-[10px] bg-gray-50 dark:bg-black/30 font-medium text-gray-600 dark:text-gray-400 px-2.5 py-1 rounded-full border border-gray-200 dark:border-gray-700 hover:border-emerald-500/30 transition-colors">
-                          <div className="w-1 h-1 rounded-full bg-emerald-500 inline-block mr-1.5" />{s}
-                        </span>
                       ))}
-                    </div>
-                  </div>
-                )}
+                    </motion.div>
+                  )}
+
+                  {sources?.length > 0 && (
+                    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="mt-4 space-y-2">
+                      <div className="flex items-center gap-1.5 text-[11px] font-bold text-gray-400 uppercase tracking-widest">
+                        <svg className="h-3 w-3" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                          <path d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04c-.127.394-.197.806-.197 1.232 0 1.958.42 3.818 1.182 5.495.762 1.677 1.815 3.167 3.09 4.385A11.966 11.966 0 0012 21a11.966 11.966 0 005.545-3.899c1.275-1.218 2.328-2.708 3.09-4.385.762-1.677 1.182-3.41 1.182-5.495 0-.426-.07-.838-.197-1.232z" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2"></path>
+                        </svg>
+                        Evidence Base
+                      </div>
+                      <div className="flex flex-wrap gap-2">
+                        {sources.map((s, idx) => (
+                          <div key={idx} className="flex items-center gap-2 px-3 py-1.5 bg-gray-100 dark:bg-slate-800/50 border border-rag-border dark:border-slate-700/50 rounded-lg text-xs text-gray-600 dark:text-slate-300 font-medium hover:border-primary-500/50 cursor-pointer transition-colors">
+                            <svg className="h-3.5 w-3.5 text-gray-400 dark:text-primary-500" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                              <path d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2"></path>
+                            </svg>
+                            [Doc: {s}]
+                          </div>
+                        ))}
+                      </div>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
               </>
             )}
           </div>
+          <div className={clsx('mt-2 flex items-center gap-2 text-[10px] font-bold text-gray-400 dark:text-slate-500 uppercase tracking-widest', isUser ? 'text-right pr-2' : 'text-left pl-2')}>
+            {getRelativeTime(timestamp)}
+            {feedback && (
+              <span className={clsx("flex items-center gap-1", feedback === 'up' ? "text-emerald-500" : "text-red-500")}>
+                {feedback === 'up' ? <ThumbsUp size={10} fill="currentColor" /> : <ThumbsDown size={10} fill="currentColor" />}
+              </span>
+            )}
+          </div>
 
-          {!isEditing && (
-            <span className={`text-[10px] font-medium px-1 mt-1 ${isUser ? 'text-right self-end' : 'text-left'} text-gray-400`}>
-              {getRelativeTime(timestamp)}
-            </span>
-          )}
-
-          {/* Follow-up suggestions (Now OUTSIDE the bubble) */}
-          {followups && followups.length > 0 && !needsFallback && !isEditing && !isUser && (
-            <div className="mt-4 flex flex-col gap-3 animate-fade-in">
-              <div className="flex items-center gap-2 px-1">
-                <div className="h-[1px] flex-1 bg-gradient-to-r from-emerald-500/20 to-transparent" />
-                <div className="flex items-center gap-1.5 bg-emerald-50 dark:bg-emerald-900/10 px-2 py-0.5 rounded-full border border-emerald-100 dark:border-emerald-800/30">
-                  <Sparkles size={10} className="text-emerald-500" />
-                  <span className="text-[9px] text-emerald-600 dark:text-emerald-400 font-black uppercase tracking-[0.15em]">Suggestions</span>
-                </div>
-                <div className="h-[1px] flex-1" />
-              </div>
-              <div className="flex flex-wrap gap-2 px-1">
+          {/* Follow-up Suggestions */}
+          {!isEditing && !isUser && followups?.length > 0 && (
+            <motion.div 
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.2 }}
+              className="mt-2 flex items-center gap-4 pt-2"
+            >
+              <div className="flex items-center gap-3 overflow-x-auto no-scrollbar">
+                <span className="text-[10px] font-bold text-gray-400 dark:text-slate-500 uppercase tracking-widest flex-shrink-0 mr-2">Suggestions:</span>
                 {followups.map((q, idx) => (
                   <button 
-                    key={idx} 
-                    onClick={() => onFollowupClick(q)} 
-                    className="group/btn relative overflow-hidden text-[12px] font-bold bg-white dark:bg-surface-darker hover:bg-emerald-500 hover:text-white dark:hover:bg-emerald-600 text-gray-700 dark:text-gray-300 px-4 py-2 rounded-2xl transition-all border border-gray-200 dark:border-gray-700 hover:border-emerald-500 dark:hover:border-emerald-500 shadow-sm hover:shadow-emerald-500/20 active:scale-95 flex items-center gap-2 lg:gap-3"
+                    key={idx}
+                    onClick={() => onFollowupClick(q)}
+                    className="flex-shrink-0 px-3 py-1.5 border border-rag-border dark:border-primary-500/20 bg-white dark:bg-primary-500/5 rounded-full text-xs font-medium text-rag-text-secondary dark:text-primary-400 hover:bg-gray-50 dark:hover:bg-primary-500/10 transition-colors cursor-pointer"
                   >
-                    <span className="relative z-10">{q}</span>
-                    <span className="relative z-10 p-0.5 bg-emerald-500/10 group-hover/btn:bg-white/20 rounded ml-1 transition-colors">
-                      <Zap size={10} className="text-emerald-500 group-hover/btn:text-white" />
-                    </span>
+                    {q}
                   </button>
                 ))}
               </div>
-            </div>
+            </motion.div>
           )}
+
+
         </div>
       </div>
-    </div>
 
-
-
-      {/* ── Right-click context popup ── */}
-      {searchState.show && (
-        <div
-          className="fixed z-[100] bg-white/95 dark:bg-gray-800/95 backdrop-blur-xl border border-gray-300 dark:border-gray-600 shadow-2xl rounded-2xl p-4 flex flex-col gap-4 animate-in zoom-in-95 min-w-[340px] max-w-[400px]"
-          style={{ top: Math.min(searchState.y + 12, window.innerHeight - 260), left: Math.min(searchState.x, window.innerWidth - 360) }}
-        >
-          <div className="flex items-center gap-2 border-b border-gray-200 dark:border-gray-600 pb-3">
-            <button onClick={() => setSearchState(prev => ({ ...prev, mode: 'search' }))} className={clsx('flex-1 py-1.5 rounded-lg text-xs font-bold uppercase transition-all', searchState.mode === 'search' ? 'bg-emerald-500 text-white shadow-lg' : 'text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700')}>
-              Search
-            </button>
-            <button onClick={() => setSearchState(prev => ({ ...prev, mode: 'translate' }))} className={clsx('flex-1 py-1.5 rounded-lg text-xs font-bold uppercase transition-all', searchState.mode === 'translate' ? 'bg-indigo-500 text-white shadow-lg' : 'text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700')}>
-              Translate
-            </button>
-            <button onClick={() => setSearchState(prev => ({ ...prev, show: false }))} className="p-1.5 text-gray-400 hover:text-red-500 transition-colors"><X size={16} /></button>
-          </div>
-
-          {searchState.mode === 'search' ? (
-            <div className="relative">
-              <input autoFocus type="text" value={searchState.query} onChange={(e) => setSearchState(prev => ({ ...prev, query: e.target.value }))} onKeyDown={(e) => e.key === 'Enter' && executeSearch()} placeholder="Ask about this selection..." className="w-full bg-gray-50 dark:bg-gray-900 border-none rounded-xl px-4 py-3 text-sm focus:ring-2 focus:ring-emerald-500/30 outline-none" />
-              <button onClick={executeSearch} disabled={searchState.isSearching || !searchState.query.trim()} className="absolute right-2 top-2 p-2 text-emerald-500 disabled:opacity-50">{searchState.isSearching ? <Loader2 size={16} className="animate-spin" /> : <Search size={18} />}</button>
+      {/* Selection Search Popup */}
+      <AnimatePresence>
+        {searchState.show && (
+          <motion.div
+            initial={{ opacity: 0, scale: 0.9, y: 10 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={{ opacity: 0, scale: 0.9, y: 10 }}
+            className="fixed z-[100] bg-white dark:bg-slate-900 border border-rag-border dark:border-primary-500/20 shadow-2xl p-5 flex flex-col gap-4 min-w-[320px] max-w-[400px] rounded-[24px]"
+            style={{ 
+              top: Math.min(searchState.y + 16, window.innerHeight - 300), 
+              left: Math.min(searchState.x, window.innerWidth - 340) 
+            }}
+          >
+            <div className="flex items-center gap-2 border-b border-rag-border dark:border-primary-500/10 pb-3">
+              <button onClick={() => setSearchState(prev => ({ ...prev, mode: 'search' }))} className={clsx('flex-1 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all cursor-pointer', searchState.mode === 'search' ? 'bg-rag-blue text-white shadow-lg' : 'text-rag-text-secondary dark:text-slate-400 hover:bg-gray-100 dark:hover:bg-slate-800')}>Expert Analysis</button>
+              <button onClick={() => setSearchState(prev => ({ ...prev, mode: 'translate' }))} className={clsx('flex-1 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all cursor-pointer', searchState.mode === 'translate' ? 'bg-blue-600 text-white shadow-lg' : 'text-rag-text-secondary dark:text-slate-400 hover:bg-gray-100 dark:hover:bg-slate-800')}>Translate Selection</button>
+              <button onClick={() => setSearchState(prev => ({ ...prev, show: false }))} className="p-2 text-rag-text-secondary hover:text-red-500 cursor-pointer"><X size={18} /></button>
             </div>
-          ) : (
-            <div className="grid grid-cols-2 gap-2 max-h-48 overflow-y-auto">
-              {['Hindi', 'Telugu', 'Tamil', 'Kannada', 'Malayalam', 'Bengali', 'Marathi', 'Gujarati', 'Spanish', 'French', 'German', 'Japanese'].map(lang => (
-                <button key={lang} onClick={() => handleTranslate(lang)} className="px-3 py-2 text-xs text-left font-medium text-gray-600 dark:text-gray-300 hover:bg-indigo-50 dark:hover:bg-indigo-900/20 rounded-lg">{lang}</button>
-              ))}
-            </div>
-          )}
 
-          <div className="px-3 py-2 bg-gray-50 dark:bg-black/20 rounded-lg">
-            <span className="text-[10px] text-gray-400 font-semibold uppercase tracking-wider block mb-1">Selected text</span>
-            <div className="overflow-y-auto max-h-[60px] text-[11px] text-gray-500 dark:text-gray-400 italic leading-relaxed pr-1">
-              {searchState.selection}
+            {searchState.mode === 'search' ? (
+              <div className="relative">
+                <input autoFocus type="text" value={searchState.query} onChange={(e) => setSearchState(prev => ({ ...prev, query: e.target.value }))} onKeyDown={(e) => e.key === 'Enter' && executeSearch()} placeholder="Dig deeper into this..." className="w-full bg-white dark:bg-celestial-950 border border-rag-border dark:border-primary-500/20 rounded-2xl px-5 py-3.5 text-sm outline-none focus:ring-2 focus:ring-rag-blue/20" />
+                <button onClick={executeSearch} disabled={searchState.isSearching || !searchState.query.trim()} className="absolute right-3 top-1/2 -translate-y-1/2 text-rag-blue dark:text-primary-400 disabled:opacity-50">{searchState.isSearching ? <Loader2 size={18} className="animate-spin" /> : <Search size={20} />}</button>
+              </div>
+            ) : (
+              <div className="grid grid-cols-3 gap-2 max-h-48 overflow-y-auto pr-1">
+                {['Hindi', 'Telugu', 'Tamil', 'Kannada', 'Malayalam', 'Bengali', 'Marathi', 'Gujarati', 'Spanish', 'French', 'German', 'Japanese'].map(lang => (
+                  <button key={lang} onClick={() => handleTranslate(lang)} className="px-2 py-2.5 text-[10px] font-bold text-center text-rag-text-secondary dark:text-slate-400 hover:bg-rag-blue hover:text-white rounded-xl transition-all border border-rag-border dark:border-primary-500/10 cursor-pointer">{lang}</button>
+                ))}
+              </div>
+            )}
+
+            <div className="px-4 py-3 bg-gray-50 dark:bg-celestial-900/40 rounded-2xl border border-rag-border dark:border-primary-500/10">
+              <span className="text-[9px] font-black text-gray-400 dark:text-slate-500 uppercase tracking-widest block mb-2">Selection</span>
+              <div className="max-h-[80px] overflow-y-auto text-[11px] text-rag-text-secondary dark:text-slate-300 italic leading-relaxed">"{searchState.selection}"</div>
             </div>
-          </div>
-        </div>
-      )}
-    </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </motion.div>
+
   );
 }

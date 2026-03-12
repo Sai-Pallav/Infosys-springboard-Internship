@@ -1,4 +1,4 @@
-# Render Deployment Guide (Docker Method)
+# Deployment: Executive RAG Chatbot on Render
 
 Since we have added a `Dockerfile`, deploying this project to Render is very straightforward. The Dockerfile now automatically builds your React frontend and serves it via the Node.js backend as a single monolithic service.
 

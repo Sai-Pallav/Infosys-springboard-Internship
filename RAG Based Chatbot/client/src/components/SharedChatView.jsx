@@ -1,7 +1,8 @@
 import { useState, useEffect } from 'react';
 import MessageBubble from './MessageBubble';
-import { Bot, Loader2, GitFork, ArrowLeft } from 'lucide-react';
+import { Sparkles, Loader2, GitFork, ArrowLeft, Globe, Zap } from 'lucide-react';
 import { API_BASE } from '../config';
+import { motion, AnimatePresence } from 'framer-motion';
 
 export default function SharedChatView() {
   const [session, setSession] = useState(null);
@@ -9,12 +10,11 @@ export default function SharedChatView() {
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
-    // Extract ID from URL path (e.g., /share/sess-12345)
     const segments = window.location.pathname.split('/');
     const sessionId = segments[segments.length - 1];
 
     if (!sessionId) {
-      setError("No session ID provided.");
+      setError("Celestial coordinates missing.");
       setIsLoading(false);
       return;
     }
@@ -23,7 +23,7 @@ export default function SharedChatView() {
       try {
         const response = await fetch(`${API_BASE}/sessions/public/${sessionId}`);
         if (!response.ok) {
-          throw new Error('Chat session not found or is private.');
+          throw new Error('This intelligence snapshot is no longer accessible.');
         }
         const data = await response.json();
         setSession(data);
@@ -39,20 +39,28 @@ export default function SharedChatView() {
 
   if (isLoading) {
     return (
-      <div className="flex h-screen items-center justify-center bg-gray-50 dark:bg-gray-900">
-        <Loader2 className="animate-spin text-blue-500" size={32} />
+      <div className="flex h-screen items-center justify-center bg-rag-bg-main dark:bg-celestial-950">
+        <div className="flex flex-col items-center gap-6">
+          <div className="w-16 h-16 bg-rag-blue rounded-[1.5rem] flex items-center justify-center text-white shadow-premium animate-pulse-slow">
+            <Loader2 className="animate-spin" size={32} />
+          </div>
+          <p className="text-[10px] font-black text-rag-blue uppercase tracking-[0.3em] animate-pulse">Materializing Insight</p>
+        </div>
       </div>
     );
   }
 
   if (error || !session) {
     return (
-      <div className="flex flex-col h-screen items-center justify-center bg-gray-50 dark:bg-gray-900 text-center px-4">
-        <Bot size={48} className="text-gray-400 mb-4" />
-        <h2 className="text-2xl font-bold text-gray-800 dark:text-gray-100 mb-2">Snapshot Not Found</h2>
-        <p className="text-gray-500 dark:text-gray-400 max-w-md">
-          {error || "We couldn't locate this shared conversation. The link may be invalid or the chat has been deleted."}
+      <div className="flex flex-col h-screen items-center justify-center bg-celestial-50 dark:bg-celestial-950 text-center px-4">
+        <div className="w-20 h-20 bg-celestial-100 dark:bg-celestial-900 rounded-[2rem] flex items-center justify-center mb-8 border border-celestial-200 dark:border-celestial-800">
+          <Globe size={40} className="text-celestial-400" />
+        </div>
+        <h2 className="text-3xl font-black text-rag-text-primary dark:text-white mb-4 uppercase tracking-tighter">Coordinate Error</h2>
+        <p className="text-rag-text-secondary dark:text-celestial-400 max-w-md italic leading-relaxed">
+          {error || "We couldn't locate this shared snapshot. It may have drifted out of scope or been reclaimed."}
         </p>
+        <button onClick={() => window.location.href = '/'} className="mt-10 px-8 py-3.5 bg-rag-blue text-white text-xs font-black uppercase tracking-widest rounded-2xl shadow-premium hover:bg-blue-700 transition-all active:scale-95">Return to Base</button>
       </div>
     );
   }
@@ -67,14 +75,14 @@ export default function SharedChatView() {
         body: JSON.stringify({
           sessionId: newSessionId,
           messages: session.messages,
-          title: `Forked: ${session.title || 'Conversation'}`
+          title: `Archived: ${session.title || 'Intel Snapshot'}`
         })
       });
       
       if (response.ok) {
         window.location.href = '/'; 
       } else {
-        throw new Error('Failed to fork conversation');
+        throw new Error('Failed to synchronize intelligence');
       }
     } catch (err) {
       setError(err.message);
@@ -83,57 +91,63 @@ export default function SharedChatView() {
   };
 
   return (
-    <div className="flex flex-col h-screen bg-white dark:bg-gray-900 overflow-hidden font-sans">
-      <header className="flex items-center justify-between px-6 py-4 border-b border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-900 shadow-sm sticky top-0 z-10">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 bg-blue-600 rounded-xl flex items-center justify-center text-white text-xl shadow-inner">
-            🤖
+    <div className="flex flex-col h-screen bg-celestial-50 dark:bg-celestial-950 overflow-hidden transition-colors duration-500">
+      <header className="flex items-center justify-between px-8 py-5 glass-card border-b border-celestial-200/50 dark:border-celestial-800/50 sticky top-0 z-10">
+        <div className="flex items-center gap-5">
+          <div className="w-12 h-12 bg-gradient-to-br from-primary-500 to-accent-deep rounded-2xl flex items-center justify-center text-white text-2xl shadow-premium">
+            ✨
           </div>
           <div>
-            <h1 className="font-bold text-gray-800 dark:text-gray-100 text-lg leading-tight">Shared Conversation</h1>
-            <p className="text-xs text-gray-500 dark:text-gray-400">
-              Read-only Snapshot • {new Date(session.lastUpdated).toLocaleDateString()}
+            <h1 className="text-lg font-black text-rag-text-primary dark:text-white uppercase tracking-tight leading-none mb-1">Intelligence Snapshot</h1>
+            <p className="text-[10px] font-black text-rag-blue uppercase tracking-widest">
+              Read-Only Transmission • {new Date(session.lastUpdated).toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' })}
             </p>
           </div>
         </div>
-        <div className="flex gap-2">
+        <div className="flex gap-3">
           <button
             onClick={() => window.location.href = '/'}
-            className="flex items-center gap-2 px-3 py-1.5 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-300 rounded-lg shadow-sm hover:bg-gray-50 dark:hover:bg-gray-700 hover:text-blue-600 transition-colors text-sm font-medium"
+            className="flex items-center gap-3 px-5 py-3 glass-card rounded-2xl text-celestial-600 dark:text-celestial-200 hover:text-primary-500 transition-all text-[11px] font-black uppercase tracking-widest shadow-sm"
           >
-            <ArrowLeft size={16} />
-            <span className="hidden sm:inline">Go App</span>
+            <ArrowLeft size={14} />
+            <span className="hidden sm:inline">Portal Home</span>
           </button>
-          <button
+          <motion.button
+            whileHover={{ scale: 1.05, filter: 'brightness(1.1)' }}
+            whileTap={{ scale: 0.95 }}
             onClick={handleFork}
-            className="flex items-center gap-2 px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg shadow-sm transition-colors text-sm font-medium"
-            title="Clone this chat into your workspace"
+            className="flex items-center gap-3 px-6 py-3 bg-primary-600 text-white rounded-2xl shadow-premium transition-all text-[11px] font-black uppercase tracking-widest"
           >
-            <GitFork size={16} />
-            <span>Fork Chat</span>
-          </button>
+            <GitFork size={14} />
+            <span>Synchronize</span>
+          </motion.button>
         </div>
       </header>
       
-      <div className="flex-1 overflow-y-auto w-full max-w-4xl mx-auto p-4 md:p-8 space-y-6">
-        {session.messages && session.messages.length > 0 ? (
-          session.messages.map((msg, idx) => (
-            <MessageBubble 
-              key={idx} 
-              role={msg.role} 
-              content={msg.content} 
-              sources={msg.sources} 
-              followups={msg.followups} 
-              onFollowupClick={() => {}} // Disabled in read-only mode
-            />
-          ))
-        ) : (
-          <div className="text-center text-gray-500 mt-10">This conversation is empty.</div>
-        )}
+      <div className="flex-1 overflow-y-auto w-full max-w-4xl mx-auto p-4 md:p-12">
+        <div className="space-y-4">
+          {session.messages && session.messages.length > 0 ? (
+            session.messages.map((msg, idx) => (
+              <MessageBubble 
+                key={idx} 
+                role={msg.role} 
+                content={msg.content} 
+                sources={msg.sources} 
+                followups={msg.followups} 
+                onFollowupClick={() => {}} // Disabled in read-only mode
+              />
+            ))
+          ) : (
+            <div className="flex flex-col items-center justify-center py-20 text-center">
+               <Zap size={24} className="text-celestial-300 dark:text-celestial-700 mb-4" />
+               <p className="text-sm font-bold text-celestial-400 italic">This cognitive stream is empty.</p>
+            </div>
+          )}
+        </div>
       </div>
       
-      <div className="p-4 text-center border-t border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-900 text-xs text-gray-500 dark:text-gray-400">
-        RAG Assistant Powered by Groq • AI generations may be inaccurate.
+      <div className="p-5 text-center border-t border-celestial-200/50 dark:border-celestial-800/50 glass-card text-[9px] font-black text-celestial-400 uppercase tracking-[0.3em]">
+        Celestial RAG Intelligence • Immutable Snapshot
       </div>
     </div>
   );

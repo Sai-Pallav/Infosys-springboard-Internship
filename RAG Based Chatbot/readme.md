@@ -3,7 +3,7 @@
 A secure, decoupled RAG (Retrieval Augmented Generation) chatbot built with **React**, **Vite**, **Tailwind CSS**, **Node.js**, **Express**, and **MongoDB Atlas**.
 
 ## 🚀 Features
-- **Premium UI/UX**: Stunning **Emerald Energy** design system with a refined Carbon/Depth aesthetic, glassmorphism, and improved element contrast.
+- **Executive UI/UX**: Sophisticated **Executive Minimalist** design system with a focus on breathing room, precision typography, and a refined "Intelligence Core" control panel.
 - **Smart Response Translation**: On-the-fly translation of AI responses into multiple languages for global accessibility.
 - **Intelligent Fallback Search**: Automatically detects when document context is missing and offers "Ask AI" (general knowledge) or "Search in Web" options.
 - **Selection-based Smart Search**: Highlight any text to perform contextual RAG searches without losing flow.
@@ -50,4 +50,7 @@ npm run dev
 - **[Project Case Study](PROJECT_REPORT.md)**
 
 ---
-*Internship Project Evaluation - Final Version*
+*Internship Project Evaluation - Executive Intelligence Edition*
+
+## ⚖️ License
+This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.

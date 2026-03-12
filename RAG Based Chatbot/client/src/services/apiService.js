@@ -85,6 +85,17 @@ class APIService {
         return res.json();
     }
 
+    async renameDocument(filename, newFilename) {
+        const url = `${API_BASE}/documents/${filename}`;
+        const res = await fetch(url, { 
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ newFilename })
+        });
+        if (!res.ok) throw new Error('Failed to rename document');
+        return res.json();
+    }
+
     async uploadFile(file) {
         const formData = new FormData();
         formData.append('file', file);

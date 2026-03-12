@@ -4,7 +4,7 @@
 This RAG-based chatbot uses a **Decoupled Client-Server Architecture** to ensure security, scalability, and a premium user experience.
 
 ### Components
-1.  **Frontend (Client)**: Built with **React + Vite + Tailwind CSS**. Hosted on **Firebase Hosting**. Implements a modern glassmorphic design system and real-time streaming state management.
+1.  **Frontend (Client)**: Built with **React + Vite + Tailwind CSS**. Hosted on **Firebase Hosting**. Implements an **Executive Minimalist** design system prioritizing clarity, balanced proportions, and a responsive "Intelligence Core" control panel.
 2.  **Backend (Server)**: Hosted on **Render**. Node.js + Express + Multer. Orchestrates the RAG pipeline, handles file uploads/scraping, and manages chat sessions.
 3.  **Database**: **MongoDB Atlas**. Stores vector embeddings for RAG and persistent chat history.
 4.  **AI Service**: **Groq API / Hugging Face**. High-speed inference using Llama-3 models and transformer-based embeddings.

@@ -2,7 +2,7 @@
 SETLOCAL
 cls
 echo ==========================================
-echo    Firebase Frontend Deployment Script
+echo    Executive RAG Frontend Deployment Script
 echo ==========================================
 echo.
 

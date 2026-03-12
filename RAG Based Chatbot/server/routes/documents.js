@@ -45,6 +45,24 @@ router.delete('/:filename', async (req, res, next) => {
     }
 });
 
+// PATCH /api/documents/:filename - Rename document chunks
+router.patch('/:filename', async (req, res, next) => {
+    try {
+        const filename = req.params.filename;
+        const { newFilename } = req.body;
+        if (!newFilename) return res.status(400).json({ error: "New filename required" });
+
+        const collection = mongoose.connection.collection('vectorStore');
+        const result = await collection.updateMany(
+            { source: filename },
+            { $set: { source: newFilename } }
+        );
+        res.json({ message: `Renamed ${result.modifiedCount} chunks from ${filename} to ${newFilename}` });
+    } catch (error) {
+        next(error);
+    }
+});
+
 // POST /api/documents/upload - Upload and ingest file
 router.post('/upload', upload.single('file'), async (req, res, next) => {
     if (!req.file) return res.status(400).json({ error: "No file uploaded" });

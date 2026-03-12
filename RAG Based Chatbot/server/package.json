@@ -1,7 +1,8 @@
 {
   "name": "rag-chatbot-server",
   "version": "1.0.0",
-  "description": "Node.js backend for RAG Chatbot",
+  "description": "Node.js backend for Executive RAG Chatbot",
+  "license": "MIT",
   "main": "index.js",
   "scripts": {
     "start": "node index.js",

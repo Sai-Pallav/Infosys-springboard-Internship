@@ -1,4 +1,4 @@
-# Project Report: Premium RAG AI Assistant 🤖✨
+# Project Report: Executive RAG AI Assistant 🤖💼
 
 ## 1. System Overview
 
@@ -52,6 +52,7 @@ graph TD
 | **Translation** | Python Engine (`translate.py`) | Contextual translation for multi-language support. 	|
 | **Fallback Search**| Python + Node.js Context | **Ask AI** & **Search in Web** flow for missing documents. |
 | **Smart Search** | Python Engine (`context_search.py`) | Floating context-aware RAG search on text selection. |
+| **PDF Export** | jsPDF Integration | Native PDF report generation for chat sessions. |
 | **Backend** | Node.js, Express | Middleware handling streaming, security, and RAG workers. |
 | **Storage** | MongoDB Atlas (M0) | Cloud vector store for document memory and chat sessions. |
 
@@ -92,10 +93,10 @@ graph TD
 ## 4. Observations & Future Improvements
 
 ### What Worked Well
-- **Emerald Evolution**: The transition to the high-contrast Emerald Energy design system significantly improved user trust and legibility.
+- **Executive Evolution**: The transition to the "Executive Minimalist" design significantly improved perceived professionalism and user focus.
 - **Smart Context**: Persistence for template-based prompts ensures users never lose their train of thought.
 
 ### Future Improvements
 - **Persistent Microservice**: Moving the Python logic to a FastAPI microservice to eliminate the ~2s subprocess overhead.
-- **Direct PDF Export**: Already implemented Markdown export; plan to add native PDF report generation.
+- **Direct Exports**: Implemented native Markdown and PDF report generation.
 - **Hybrid Search**: Combining Keyword search with Vector search for even higher retrieval accuracy.

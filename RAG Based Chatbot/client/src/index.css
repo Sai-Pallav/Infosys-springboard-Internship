@@ -1,23 +1,128 @@
 @import "tailwindcss";
 
 @theme {
-  --color-surface-light: #ffffff;
-  --color-surface-dark: #121212;
-  --color-surface-darker: #0a0a0a;
+  --dark-mode: class;
+  /* RAG Engine Palette from interface.htm */
+  --color-rag-blue: #2563eb;
+  --color-rag-blue-light: #dbeafe;
+  --color-rag-bg-main: #f9fafb;
+  --color-rag-bg-sidebar: #ffffff;
+  --color-rag-border: #d1d5db;
+
+  --color-rag-text-primary: #111827;
+  --color-rag-text-secondary: #4b5563;
+
+  /* Legacy primary/celestial for compatibility during transition */
+  --color-primary-50: #f0f7ff;
+  --color-primary-100: #e0effe;
+  --color-primary-200: #bae0fd;
+  --color-primary-300: #7ccaff;
+  --color-primary-400: #38b2ff;
+  --color-primary-500: #3c83f6;
+  --color-primary-600: #2563eb;
+  --color-primary-700: #1d4ed8;
+  --color-primary-800: #1e40af;
+  --color-primary-900: #1e3a8a;
+  --color-primary-950: #0f172a;
+
+  --color-celestial-50: #f8fafc;
+  --color-celestial-100: #f1f5f9;
+  --color-celestial-200: #e2e8f0;
+  --color-celestial-300: #cbd5e1;
+  --color-celestial-400: #94a3b8;
+  --color-celestial-500: #64748b;
+  --color-celestial-600: #475569;
+  --color-celestial-700: #334155;
+  --color-celestial-800: #1e293b;
+  --color-celestial-900: #0f172a;
+  --color-celestial-950: #101722;
+
+  /* Premium Glass Utilities */
+  --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+  --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -1px rgba(0, 0, 0, 0.03);
+  --shadow-premium: 0 20px 25px -5px rgba(0, 0, 0, 0.05), 0 10px 10px -5px rgba(0, 0, 0, 0.02);
+  --shadow-glass: 0 8px 32px 0 rgba(31, 38, 135, 0.07);
+  --shadow-primary-glow: 0 0 15px rgba(60, 131, 246, 0.3);
+
+  --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
+  --font-display: 'Outfit', 'Inter', sans-serif;
+  --font-body: 'Inter', sans-serif;
 }
 
 @variant dark (&:where(.dark, .dark *));
 
 @layer base {
+  :root {
+    --bg-app: #f9fafb;
+    --text-app: #111827;
+    --text-secondary: #4b5563;
+    --bg-panel: #ffffff;
+    --border-app: #d1d5db;
+    --scrollbar-thumb: #cbd5e1;
+    --scrollbar-thumb-hover: #94a3b8;
+  }
+
+
+  /* Manual dark mode because tailwind variant isn't picking up the class toggle */
+  .dark {
+    --bg-app: #101722;
+    --text-app: #f8fafc;
+    --bg-panel: rgba(16, 23, 34, 0.75);
+    --border-app: rgba(255, 255, 255, 0.12); /* Increased opacity for dark mode visibility */
+    --scrollbar-thumb: #334155;
+    --scrollbar-thumb-hover: #475569;
+  }
+
+
   body {
-    @apply bg-surface-light dark:bg-surface-dark text-gray-900 dark:text-gray-100 antialiased font-sans transition-colors duration-300;
+    background-color: var(--bg-app);
+    color: var(--text-app);
+    @apply antialiased transition-colors duration-300;
+    font-family: 'Inter', sans-serif;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6,
+  .font-display {
+    font-family: 'Outfit', sans-serif;
   }
 }
 
-/* Custom Scrollbar - Elegant variant */
+@layer utilities {
+  .sidebar-width {
+    width: 280px;
+  }
+
+  .kb-width {
+    width: 320px;
+  }
+
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+
+  .no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+
+  .animate-pulse-slow {
+    animation: animate-pulse 3s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+  }
+
+  @keyframes animate-pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: .5; }
+  }
+}
+
+/* Custom Scrollbar from interface.htm */
 ::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
+  width: 6px;
 }
 
 ::-webkit-scrollbar-track {
@@ -25,11 +130,10 @@
 }
 
 ::-webkit-scrollbar-thumb {
-  background-color: #d1d5db;
-  border-radius: 9999px;
-  transition: background-color 0.2s;
+  background: var(--scrollbar-thumb);
+  border-radius: 10px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background-color: #9ca3af;
-}
+  background: var(--scrollbar-thumb-hover);
+}

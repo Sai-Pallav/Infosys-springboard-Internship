@@ -1,6 +1,6 @@
 @echo off
 echo ===================================================
-echo   Deploying to Infosys-springboard-Internship
+echo   Deploying to Executive RAG Chatbot
 echo ===================================================
 
 :: We are already in the Project Root
@@ -22,7 +22,7 @@ git checkout main 2>NUL || git checkout -b main
 :: 1. Stage and Commit local changes (Entire Root Folder)
 echo [1/4] Staging and Committing all project files...
 git add .
-git commit -m "Global Integration: Standardized Backend URL, Verified CORS, and Synchronized Root Folder"
+git commit -m "Executive UI Refinement: Pivoted to Minimalist Standard, Fixed Settings Structure, and Synchronized Documentation"
 
 :: 2. Sync with Remote (Pull with rebase)
 echo [2/4] Pulling remote changes...

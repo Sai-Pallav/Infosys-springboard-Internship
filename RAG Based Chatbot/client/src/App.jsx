@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { Menu } from 'lucide-react';
 import Sidebar from './components/Sidebar';
 import ChatWindow from './components/ChatWindow';
+import KnowledgeBase from './components/KnowledgeBase';
 import SettingsModal from './components/SettingsModal';
 import ConfirmationModal from './components/ConfirmationModal';
 import KeyboardShortcutsModal from './components/KeyboardShortcutsModal';
@@ -17,10 +18,18 @@ import { apiService } from './services/apiService';
 function App() {
   const { 
     settings, setSettings, 
-    backendStatus, 
+    backendStatus, checkBackendStatus,
     currentSessionId, setCurrentSessionId, 
     showToast 
   } = useApp();
+
+  const {
+    documents, setDocuments,
+    activeDocuments, setActiveDocuments,
+    isIngesting, setIsIngesting,
+    handleFileUpload, removeDocument, renameDocument,
+    ingestUrl, fetchDocuments
+  } = useDocuments(currentSessionId, showToast);
 
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
@@ -28,10 +37,6 @@ function App() {
   const [showShortcuts, setShowShortcuts] = useState(false);
 
   // Modular Logic Hooks
-  const { 
-    documents, setDocuments, activeDocuments, setActiveDocuments, 
-    fetchDocuments, uploadFile, ingestUrl, removeDocument, isIngesting 
-  } = useDocuments();
 
   const { 
     messages, setMessages, isLoading, currentStatus,
@@ -86,45 +91,6 @@ function App() {
     return () => window.removeEventListener('keydown', handler);
   }, [handleNewChat]);
 
-
-  const handleFileUpload = async (file) => {
-    try {
-      await uploadFile(file);
-      showToast('success', 'Document processed successfully');
-      setMessages(prev => [...prev, { 
-        role: 'assistant', 
-        content: `✅ **File Uploaded Successfully:** ${file.name}\n\nI have processed the document. You can now ask questions about it.` 
-      }]);
-    } catch (e) {
-      showToast('error', 'Upload failed');
-    }
-  };
-
-  const handleUrlIngestion = async (url, isDeep = false) => {
-    try {
-      const data = await ingestUrl(url, isDeep);
-      showToast('success', 'URL processed successfully');
-      
-      let numPages = 1;
-      try {
-        if (data.details && typeof data.details === 'string') {
-          const parsed = JSON.parse(data.details);
-          if (parsed.pages) numPages = parsed.pages;
-        } else if (data.details?.pages) {
-          numPages = data.details.pages;
-        }
-      } catch {}
-
-      setMessages(prev => [...prev, { 
-        role: 'assistant', 
-        content: `✅ **Webpage Ingested Successfully!**\n\nI have read ${numPages > 1 ? `**${numPages} pages** from` : 'the contents from'}: \`${url}\`. You can now ask me questions about it.` 
-      }]);
-    } catch (e) {
-      const errMsg = e?.message || 'Failed to ingest URL';
-      showToast('error', errMsg);
-    }
-  };
-
   const handleTranslateMessage = async (selectedText, language, messageContent) => {
     try {
       const data = await apiService.translate(selectedText, language);
@@ -139,7 +105,7 @@ function App() {
       if (currentSessionId) {
         await apiService.saveTranslation(currentSessionId, messageContent, newEntry);
       }
-    } catch (error) {
+    } catch {
        showToast('error', 'Translation failed');
     }
   };
@@ -199,7 +165,7 @@ function App() {
   };
 
   return (
-    <div className="flex h-screen bg-surface-light dark:bg-surface-darker overflow-hidden transition-colors duration-300">
+    <div className="flex h-screen bg-rag-bg-main dark:bg-celestial-950 overflow-hidden transition-colors duration-500">
       <Sidebar 
         isOpen={isSidebarOpen} 
         setIsOpen={setIsSidebarOpen}
@@ -214,25 +180,19 @@ function App() {
         onOpenSettings={() => setIsSettingsOpen(true)}
         settings={settings}
         onSaveSettings={setSettings}
-        documents={documents}
-        setDocuments={setDocuments}
-        activeDocuments={activeDocuments}
-        setActiveDocuments={setActiveDocuments}
-        onRemoveDocument={removeDocument}
-        onUrlIngest={handleUrlIngestion}
         backendStatus={backendStatus}
-        isIngesting={isIngesting}
+        onRefreshStatus={checkBackendStatus}
       />
 
-      <div className="flex-1 flex flex-col relative w-full">
-        <header className="lg:hidden bg-white/80 dark:bg-surface-darker/80 backdrop-blur-md border-b border-gray-200/50 dark:border-gray-800/50 p-4 flex items-center justify-between transition-colors z-20 shadow-sm">
+      <div className="flex-1 flex flex-col relative min-w-0">
+        <header className="lg:hidden bg-white/80 dark:bg-celestial-950/80 backdrop-blur-xl border-b border-rag-border dark:border-primary-500/10 p-4 flex items-center justify-between transition-colors z-20 shadow-sm">
           <div className="flex items-center gap-3">
-             <button onClick={() => setIsSidebarOpen(true)} className="p-2 -ml-2 text-gray-500 hover:text-emerald-600 dark:hover:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-900/20 rounded-xl transition-all active:scale-95">
+             <button onClick={() => setIsSidebarOpen(true)} className="p-2 -ml-2 text-rag-blue hover:text-blue-700 dark:hover:text-primary-400 hover:bg-rag-blue-light dark:hover:bg-primary-900/20 rounded-xl transition-all active:scale-95">
                <Menu size={24} strokeWidth={2} />
              </button>
              <div className="flex items-center gap-2">
-                <div className="w-8 h-8 flex items-center justify-center bg-gradient-to-br from-emerald-400 to-emerald-600 rounded-lg text-white text-sm shadow-md shadow-emerald-500/20">✨</div>
-                <span className="font-bold text-gray-800 dark:text-gray-100 tracking-tight">RAG AI</span>
+                <div className="w-8 h-8 flex items-center justify-center bg-rag-blue rounded-lg text-white text-sm shadow-md shadow-rag-blue/20">A</div>
+                <span className="font-bold text-rag-text-primary dark:text-primary-50 tracking-tight font-display">Assistant</span>
              </div>
           </div>
         </header>
@@ -242,7 +202,7 @@ function App() {
           currentSessionId={currentSessionId}
           onSendMessage={sendMessage}
           onFileUpload={handleFileUpload}
-          onUrlIngest={handleUrlIngestion}
+          onUrlIngest={ingestUrl}
           isLoading={isLoading}
           isIngesting={isIngesting}
           currentStatus={currentStatus}
@@ -255,6 +215,18 @@ function App() {
           onProceed={handleProceedFallback}
           backendStatus={backendStatus}
           onEditMessage={handleEditMessage}
+        />
+      </div>
+
+      <div className="hidden xl:flex flex-shrink-0">
+        <KnowledgeBase 
+          documents={documents}
+          activeDocuments={activeDocuments}
+          setActiveDocuments={setActiveDocuments}
+          onRemoveDocument={removeDocument}
+          onRenameDocument={renameDocument}
+          onUrlIngest={ingestUrl}
+          isIngesting={isIngesting}
         />
       </div>
 
