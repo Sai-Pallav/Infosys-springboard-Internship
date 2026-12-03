@@ -42,13 +42,6 @@ npm install
 npm run dev
 ```
 
-## 📚 Documentation
-- **[System Architecture](ARCHITECTURE.md)**
-- **[API Reference](API_DOCS.md)**
-- **[Backend Deployment (Render)](DEPLOY_RENDER.md)**
-- **[Frontend Deployment (Firebase)](DEPLOY_FIREBASE.md)**
-- **[Project Case Study](PROJECT_REPORT.md)**
-
 ---
 *Internship Project Evaluation - Executive Intelligence Edition*
 
